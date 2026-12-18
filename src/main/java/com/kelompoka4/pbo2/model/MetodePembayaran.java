@@ -10,5 +10,6 @@ package com.kelompoka4.pbo2.model;
  */
 public enum MetodePembayaran {
     TUNAI,
+    QRIS,
     TRANSFER
 }

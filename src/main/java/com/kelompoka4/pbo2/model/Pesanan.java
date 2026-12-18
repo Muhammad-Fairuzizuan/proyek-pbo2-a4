@@ -20,6 +20,7 @@ public class Pesanan {
     private double totalBayar;
     private StatusPesanan status;
     private List<DetailPesanan> daftarDetail; // Pesanan 1 --- 1..* DetailPesanan
+    private Pembayaran pembayaran;            // Pesanan 1 --- 0..1 Pembayaran
 
     public Pesanan() {
         this.tanggal = LocalDateTime.now();
@@ -95,6 +96,14 @@ public class Pesanan {
     }
 
     public void setDaftarDetail(List<DetailPesanan> daftarDetail) {
-        this.daftarDetail = daftarDetail;
+        this.daftarDetail = (daftarDetail != null) ? daftarDetail : new ArrayList<>();
+    }
+
+    public Pembayaran getPembayaran() {
+        return pembayaran;
+    }
+
+    public void setPembayaran(Pembayaran pembayaran) {
+        this.pembayaran = pembayaran;
     }
 }

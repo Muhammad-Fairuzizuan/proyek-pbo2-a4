@@ -11,5 +11,5 @@ package com.kelompoka4.pbo2.model;
 public enum Role {
     ADMIN,
     PIMPINAN,
-    Kasir
+    KASIR
 }

@@ -25,7 +25,7 @@ public class DetailPesanan {
     public DetailPesanan(Menu menu, int jumlah) {
         this.menu = menu;
         this.jumlah = jumlah;
-        this.hargaSatuan = menu.getHarga();
+        this.hargaSatuan = (menu != null) ? menu.getHarga() : 0.0;
         hitungSubtotal();
     }
 
