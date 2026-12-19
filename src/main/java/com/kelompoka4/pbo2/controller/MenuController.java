@@ -7,15 +7,15 @@ package com.kelompoka4.pbo2.controller;
 import com.kelompoka4.pbo2.dao.DataAksesException;
 import com.kelompoka4.pbo2.dao.KategoriDao;
 import com.kelompoka4.pbo2.dao.MenuDao;
+import com.kelompoka4.pbo2.dao.jdbc.KategoriDaoJdbc;
 import com.kelompoka4.pbo2.dao.jdbc.MenuDaoJdbc;
-import com.kelompoka4.pbo2.dao.memori.KategoriDaoMemori;
 import com.kelompoka4.pbo2.model.Menu;
 import com.kelompoka4.pbo2.model.kategori;
 import com.kelompoka4.pbo2.view.MenuPanel;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import javax.swing.DefaultComboBoxModel;
+import javax.swing.JOptionPane;
 import javax.swing.table.DefaultTableModel;
 
 /**
@@ -28,7 +28,7 @@ public class MenuController {
     private final MenuPanel view;
 
     public MenuController(MenuPanel view) {
-        this(view, new MenuDaoJdbc(), new KategoriDaoMemori());
+        this(view, new MenuDaoJdbc(), new KategoriDaoJdbc());
     }
 
     public MenuController(MenuPanel view, MenuDao menuDao, KategoriDao kategoriDao) {
@@ -43,47 +43,58 @@ public class MenuController {
     private void initListeners() {
         view.getBtnTambah().addActionListener(e -> tambahMenu());
         view.getBtnUbah().addActionListener(e -> ubahMenu());
-        view.getBtnHapus().addActionListener(e -> nonaktifkanMenu());
+        view.getBtnHapus().addActionListener(e -> hapusMenu());
         view.getBtnReset().addActionListener(e -> view.resetForm());
         view.getBtnCari().addActionListener(e -> cariMenu());
         view.getTxtCari().addActionListener(e -> cariMenu());
     }
 
-    public void muatKategoriCombo() {
-        DefaultComboBoxModel<Object> comboModel = (DefaultComboBoxModel<Object>) view.getCmbKategori().getModel();
-        comboModel.removeAllElements();
+    private void jalankan(Runnable aksi) {
         try {
+            aksi.run();
+        } catch (IllegalArgumentException | DataAksesException ex) {
+            view.tampilkanError(ex.getMessage());
+        }
+    }
+
+    public void muatKategoriCombo() {
+        jalankan(() -> {
+            Object pilihanSebelumnya = view.getCmbKategori().getSelectedItem();
+            DefaultComboBoxModel<Object> comboModel =
+                    (DefaultComboBoxModel<Object>) view.getCmbKategori().getModel();
+            comboModel.removeAllElements();
             for (kategori kat : kategoriDao.cariSemua()) {
                 comboModel.addElement(kat);
             }
-        } catch (DataAksesException ex) {
-            view.tampilkanError(ex.getMessage());
-        }
+            if (pilihanSebelumnya != null) {
+                for (int i = 0; i < comboModel.getSize(); i++) {
+                    Object item = comboModel.getElementAt(i);
+                    if (pilihanSebelumnya instanceof kategori prev && item instanceof kategori curr) {
+                        if (prev.getIdKategori() == curr.getIdKategori()) {
+                            comboModel.setSelectedItem(item);
+                            break;
+                        }
+                    } else if (item != null && item.toString().equalsIgnoreCase(pilihanSebelumnya.toString())) {
+                        comboModel.setSelectedItem(item);
+                        break;
+                    }
+                }
+            }
+        });
     }
 
     public void muatData() {
-        try {
-            tampilkanKeTabel(menuDao.cariSemua());
-        } catch (DataAksesException ex) {
-            tampilkanKeTabel(Collections.emptyList());
-        }
+        jalankan(() -> tampilkanKeTabel(menuDao.cariSemua()));
     }
 
     public void cariMenu() {
-        String keyword = view.getTxtCari().getText().trim().toLowerCase();
-        try {
-            List<Menu> semua = menuDao.cariSemua();
-            if (keyword.isEmpty()) {
-                tampilkanKeTabel(semua);
-                return;
-            }
-            List<Menu> hasil = semua.stream()
-                    .filter(m -> m.getNamaMenu() != null && m.getNamaMenu().toLowerCase().contains(keyword))
-                    .toList();
+        jalankan(() -> {
+            String keyword = view.getTxtCari().getText().trim();
+            List<Menu> hasil = keyword.isEmpty()
+                    ? menuDao.cariSemua()
+                    : menuDao.cari(keyword);
             tampilkanKeTabel(hasil);
-        } catch (DataAksesException ex) {
-            view.tampilkanError(ex.getMessage());
-        }
+        });
     }
 
     private void tampilkanKeTabel(List<Menu> daftar) {
@@ -111,30 +122,41 @@ public class MenuController {
             return kat;
         }
         if (selected != null) {
-            String namaDipilih = selected.toString();
-            for (kategori kat : kategoriDao.cariSemua()) {
-                if (namaDipilih.equalsIgnoreCase(kat.getNamaKategori())) {
-                    return kat;
-                }
-            }
+            return kategoriDao.cariBerdasarkanNama(selected.toString()).orElse(null);
         }
         return null;
     }
 
-    public void tambahMenu() {
-        String nama = view.getTxtNamaMenu().getText().trim();
-        kategori kat = ambilKategoriTerpilih();
-        if (nama.isEmpty() || kat == null) {
-            view.tampilkanError("Nama menu dan kategori wajib diisi.");
-            return;
+    private boolean isDuplikatNamaMenu(String namaMenu, Integer excludeId) {
+        Optional<Menu> existing = menuDao.cariBerdasarkanNama(namaMenu);
+        if (existing.isEmpty()) {
+            return false;
         }
-        try {
-            double harga = Double.parseDouble(view.getTxtHarga().getText().trim());
-            int stok = Integer.parseInt(view.getTxtStok().getText().trim());
-            if (harga < 0 || stok < 0) {
-                view.tampilkanError("Harga dan stok tidak boleh negatif.");
-                return;
+        return excludeId == null || existing.get().getIdMenu() != excludeId;
+    }
+
+    public void tambahMenu() {
+        jalankan(() -> {
+            String nama = view.getTxtNamaMenu().getText().trim();
+            kategori kat = ambilKategoriTerpilih();
+            if (nama.isEmpty() || kat == null) {
+                throw new IllegalArgumentException("Nama menu dan kategori wajib diisi.");
             }
+            if (isDuplikatNamaMenu(nama, null)) {
+                throw new IllegalArgumentException("Nama menu sudah terdaftar.");
+            }
+            double harga;
+            int stok;
+            try {
+                harga = Double.parseDouble(view.getTxtHarga().getText().trim());
+                stok = Integer.parseInt(view.getTxtStok().getText().trim());
+            } catch (NumberFormatException ex) {
+                throw new IllegalArgumentException("Format harga atau stok harus berupa angka.");
+            }
+            if (harga < 0 || stok < 0) {
+                throw new IllegalArgumentException("Harga dan stok tidak boleh negatif.");
+            }
+
             Menu baru = new Menu();
             baru.setNamaMenu(nama);
             baru.setKategori(kat);
@@ -146,32 +168,35 @@ public class MenuController {
             view.tampilkanPesan("Menu berhasil ditambahkan.");
             view.resetForm();
             muatData();
-        } catch (NumberFormatException ex) {
-            view.tampilkanError("Format harga atau stok harus berupa angka.");
-        } catch (DataAksesException ex) {
-            view.tampilkanError(ex.getMessage());
-        }
+        });
     }
 
     public void ubahMenu() {
-        int id = view.getSelectedMenuId();
-        if (id <= 0) {
-            view.tampilkanError("Pilih baris menu yang ingin diubah.");
-            return;
-        }
-        String nama = view.getTxtNamaMenu().getText().trim();
-        kategori kat = ambilKategoriTerpilih();
-        if (nama.isEmpty() || kat == null) {
-            view.tampilkanError("Nama menu dan kategori wajib diisi.");
-            return;
-        }
-        try {
-            double harga = Double.parseDouble(view.getTxtHarga().getText().trim());
-            int stok = Integer.parseInt(view.getTxtStok().getText().trim());
-            if (harga < 0 || stok < 0) {
-                view.tampilkanError("Harga dan stok tidak boleh negatif.");
-                return;
+        jalankan(() -> {
+            int id = view.getSelectedMenuId();
+            if (id <= 0) {
+                throw new IllegalArgumentException("Pilih baris menu yang ingin diubah.");
             }
+            String nama = view.getTxtNamaMenu().getText().trim();
+            kategori kat = ambilKategoriTerpilih();
+            if (nama.isEmpty() || kat == null) {
+                throw new IllegalArgumentException("Nama menu dan kategori wajib diisi.");
+            }
+            if (isDuplikatNamaMenu(nama, id)) {
+                throw new IllegalArgumentException("Nama menu sudah digunakan oleh menu lain.");
+            }
+            double harga;
+            int stok;
+            try {
+                harga = Double.parseDouble(view.getTxtHarga().getText().trim());
+                stok = Integer.parseInt(view.getTxtStok().getText().trim());
+            } catch (NumberFormatException ex) {
+                throw new IllegalArgumentException("Format harga atau stok harus berupa angka.");
+            }
+            if (harga < 0 || stok < 0) {
+                throw new IllegalArgumentException("Harga dan stok tidak boleh negatif.");
+            }
+
             Menu diubah = new Menu(id, kat, nama, harga, stok, view.getChkAktif().isSelected());
             if (menuDao.ubah(diubah)) {
                 view.tampilkanPesan("Menu berhasil diubah.");
@@ -180,34 +205,31 @@ public class MenuController {
             } else {
                 view.tampilkanError("Menu tidak ditemukan.");
             }
-        } catch (NumberFormatException ex) {
-            view.tampilkanError("Format harga atau stok harus berupa angka.");
-        } catch (DataAksesException ex) {
-            view.tampilkanError(ex.getMessage());
-        }
+        });
     }
 
-    public void nonaktifkanMenu() {
-        int id = view.getSelectedMenuId();
-        if (id <= 0) {
-            view.tampilkanError("Pilih baris menu yang ingin dinonaktifkan.");
-            return;
-        }
-        try {
-            Optional<Menu> opt = menuDao.cariBerdasarkanId(id);
-            if (opt.isEmpty()) {
-                view.tampilkanError("Menu tidak ditemukan.");
+    public void hapusMenu() {
+        jalankan(() -> {
+            int id = view.getSelectedMenuId();
+            if (id <= 0) {
+                throw new IllegalArgumentException("Pilih baris menu yang ingin dihapus.");
+            }
+            int konfirmasi = JOptionPane.showConfirmDialog(
+                    view,
+                    "Yakin ingin menghapus menu ini?",
+                    "Konfirmasi Hapus",
+                    JOptionPane.YES_NO_OPTION
+            );
+            if (konfirmasi != JOptionPane.YES_OPTION) {
                 return;
             }
-            Menu menu = opt.get();
-            menu.setAktif(false);
-            if (menuDao.ubah(menu)) {
-                view.tampilkanPesan("Menu berhasil dinonaktifkan.");
+            if (menuDao.hapus(id)) {
+                view.tampilkanPesan("Menu berhasil dihapus.");
                 view.resetForm();
                 muatData();
+            } else {
+                view.tampilkanError("Menu gagal dihapus.");
             }
-        } catch (DataAksesException ex) {
-            view.tampilkanError(ex.getMessage());
-        }
+        });
     }
 }
