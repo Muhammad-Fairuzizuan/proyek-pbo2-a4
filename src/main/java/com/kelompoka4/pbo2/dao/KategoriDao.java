@@ -5,9 +5,14 @@ import java.util.List;
 import java.util.Optional;
 
 public interface KategoriDao {
+
     List<kategori> cariSemua();
 
     Optional<kategori> cariBerdasarkanId(int idKategori);
+
+    List<kategori> cari(String kataKunci);
+
+    Optional<kategori> cariBerdasarkanNama(String nama);
 
     kategori simpan(kategori item);
 

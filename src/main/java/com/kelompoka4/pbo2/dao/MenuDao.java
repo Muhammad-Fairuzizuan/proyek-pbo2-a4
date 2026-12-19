@@ -5,11 +5,16 @@ import java.util.List;
 import java.util.Optional;
 
 public interface MenuDao {
+
     List<Menu> cariSemua();
 
     Optional<Menu> cariBerdasarkanId(int idMenu);
 
     List<Menu> cariBerdasarkanKategori(int idKategori);
+
+    List<Menu> cari(String kataKunci);
+
+    Optional<Menu> cariBerdasarkanNama(String nama);
 
     Menu simpan(Menu item);
 

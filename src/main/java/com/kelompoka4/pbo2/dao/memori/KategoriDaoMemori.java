@@ -3,18 +3,19 @@
  * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
  */
 package com.kelompoka4.pbo2.dao.memori;
+
 import com.kelompoka4.pbo2.dao.KategoriDao;
 import com.kelompoka4.pbo2.model.kategori;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+
 /**
  *
  * @author Fachri Albar (2410010211)
  */
-
 public class KategoriDaoMemori implements KategoriDao {
-private final List<kategori> daftarKategori = new ArrayList<>();
+    private final List<kategori> daftarKategori = new ArrayList<>();
     private int autoIncrementId = 1;
 
     public KategoriDaoMemori() {
@@ -32,6 +33,37 @@ private final List<kategori> daftarKategori = new ArrayList<>();
     public Optional<kategori> cariBerdasarkanId(int idKategori) {
         for (kategori k : daftarKategori) {
             if (k.getIdKategori() == idKategori) {
+                return Optional.of(k);
+            }
+        }
+        return Optional.empty();
+    }
+
+    @Override
+    public List<kategori> cari(String kataKunci) {
+        if (kataKunci == null || kataKunci.trim().isEmpty()) {
+            return cariSemua();
+        }
+        String kunci = kataKunci.trim().toLowerCase();
+        List<kategori> hasil = new ArrayList<>();
+        for (kategori k : daftarKategori) {
+            if (k.getNamaKategori() != null
+                    && k.getNamaKategori().toLowerCase().contains(kunci)) {
+                hasil.add(k);
+            }
+        }
+        return hasil;
+    }
+
+    @Override
+    public Optional<kategori> cariBerdasarkanNama(String nama) {
+        if (nama == null || nama.trim().isEmpty()) {
+            return Optional.empty();
+        }
+        String target = nama.trim();
+        for (kategori k : daftarKategori) {
+            if (k.getNamaKategori() != null
+                    && k.getNamaKategori().trim().equalsIgnoreCase(target)) {
                 return Optional.of(k);
             }
         }

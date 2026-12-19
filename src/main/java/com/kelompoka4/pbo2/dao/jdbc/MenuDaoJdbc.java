@@ -1,5 +1,5 @@
 package com.kelompoka4.pbo2.dao.jdbc;
-
+//Author @Fachri Albar
 import com.kelompoka4.pbo2.config.Database;
 import com.kelompoka4.pbo2.dao.DataAksesException;
 import com.kelompoka4.pbo2.dao.MenuDao;
@@ -9,6 +9,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.SQLIntegrityConstraintViolationException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,16 +18,24 @@ import java.util.Optional;
 public class MenuDaoJdbc implements MenuDao {
     private static final String SQL_CARI_SEMUA =
             "SELECT m.id_menu, m.id_kategori, k.nama_kategori, m.nama_menu, m.harga, m.stok, m.aktif "
-                    + "FROM menu m LEFT JOIN kategori k ON m.id_kategori = k.id_kategori "
-                    + "ORDER BY m.id_menu";
+            + "FROM menu m LEFT JOIN kategori k ON m.id_kategori = k.id_kategori "
+            + "ORDER BY m.id_menu";
     private static final String SQL_CARI_ID =
             "SELECT m.id_menu, m.id_kategori, k.nama_kategori, m.nama_menu, m.harga, m.stok, m.aktif "
-                    + "FROM menu m LEFT JOIN kategori k ON m.id_kategori = k.id_kategori "
-                    + "WHERE m.id_menu = ?";
+            + "FROM menu m LEFT JOIN kategori k ON m.id_kategori = k.id_kategori "
+            + "WHERE m.id_menu = ?";
     private static final String SQL_CARI_KATEGORI =
             "SELECT m.id_menu, m.id_kategori, k.nama_kategori, m.nama_menu, m.harga, m.stok, m.aktif "
-                    + "FROM menu m LEFT JOIN kategori k ON m.id_kategori = k.id_kategori "
-                    + "WHERE m.id_kategori = ? ORDER BY m.id_menu";
+            + "FROM menu m LEFT JOIN kategori k ON m.id_kategori = k.id_kategori "
+            + "WHERE m.id_kategori = ? ORDER BY m.id_menu";
+    private static final String SQL_CARI =
+            "SELECT m.id_menu, m.id_kategori, k.nama_kategori, m.nama_menu, m.harga, m.stok, m.aktif "
+            + "FROM menu m LEFT JOIN kategori k ON m.id_kategori = k.id_kategori "
+            + "WHERE LOWER(m.nama_menu) LIKE LOWER(?) ORDER BY m.id_menu";
+    private static final String SQL_CARI_NAMA =
+            "SELECT m.id_menu, m.id_kategori, k.nama_kategori, m.nama_menu, m.harga, m.stok, m.aktif "
+            + "FROM menu m LEFT JOIN kategori k ON m.id_kategori = k.id_kategori "
+            + "WHERE LOWER(TRIM(m.nama_menu)) = LOWER(TRIM(?)) LIMIT 1";
     private static final String SQL_SIMPAN =
             "INSERT INTO menu (id_kategori, nama_menu, harga, stok, aktif) VALUES (?, ?, ?, ?, ?)";
     private static final String SQL_UBAH =
@@ -38,8 +47,8 @@ public class MenuDaoJdbc implements MenuDao {
     public List<Menu> cariSemua() {
         List<Menu> daftar = new ArrayList<>();
         try (Connection conn = Database.buka();
-             PreparedStatement ps = conn.prepareStatement(SQL_CARI_SEMUA);
-             ResultSet rs = ps.executeQuery()) {
+                PreparedStatement ps = conn.prepareStatement(SQL_CARI_SEMUA);
+                ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
                 daftar.add(petakanBaris(rs));
             }
@@ -52,7 +61,7 @@ public class MenuDaoJdbc implements MenuDao {
     @Override
     public Optional<Menu> cariBerdasarkanId(int idMenu) {
         try (Connection conn = Database.buka();
-             PreparedStatement ps = conn.prepareStatement(SQL_CARI_ID)) {
+                PreparedStatement ps = conn.prepareStatement(SQL_CARI_ID)) {
             ps.setInt(1, idMenu);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
@@ -69,7 +78,7 @@ public class MenuDaoJdbc implements MenuDao {
     public List<Menu> cariBerdasarkanKategori(int idKategori) {
         List<Menu> daftar = new ArrayList<>();
         try (Connection conn = Database.buka();
-             PreparedStatement ps = conn.prepareStatement(SQL_CARI_KATEGORI)) {
+                PreparedStatement ps = conn.prepareStatement(SQL_CARI_KATEGORI)) {
             ps.setInt(1, idKategori);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
@@ -83,10 +92,47 @@ public class MenuDaoJdbc implements MenuDao {
     }
 
     @Override
+    public List<Menu> cari(String kataKunci) {
+        List<Menu> daftar = new ArrayList<>();
+        String pola = "%" + (kataKunci == null ? "" : kataKunci.trim()) + "%";
+        try (Connection conn = Database.buka();
+                PreparedStatement ps = conn.prepareStatement(SQL_CARI)) {
+            ps.setString(1, pola);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    daftar.add(petakanBaris(rs));
+                }
+            }
+            return daftar;
+        } catch (SQLException e) {
+            throw new DataAksesException("Gagal mencari menu kataKunci=" + kataKunci, e);
+        }
+    }
+
+    @Override
+    public Optional<Menu> cariBerdasarkanNama(String nama) {
+        if (nama == null || nama.trim().isEmpty()) {
+            return Optional.empty();
+        }
+        try (Connection conn = Database.buka();
+                PreparedStatement ps = conn.prepareStatement(SQL_CARI_NAMA)) {
+            ps.setString(1, nama.trim());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return Optional.of(petakanBaris(rs));
+                }
+                return Optional.empty();
+            }
+        } catch (SQLException e) {
+            throw new DataAksesException("Gagal mencari menu nama=" + nama, e);
+        }
+    }
+
+    @Override
     public Menu simpan(Menu item) {
         try (Connection conn = Database.buka();
-             PreparedStatement ps = conn.prepareStatement(
-                     SQL_SIMPAN, Statement.RETURN_GENERATED_KEYS)) {
+                PreparedStatement ps = conn.prepareStatement(
+                        SQL_SIMPAN, Statement.RETURN_GENERATED_KEYS)) {
             int idKategori = (item.getKategori() != null) ? item.getKategori().getIdKategori() : 0;
             ps.setInt(1, idKategori);
             ps.setString(2, item.getNamaMenu());
@@ -108,7 +154,7 @@ public class MenuDaoJdbc implements MenuDao {
     @Override
     public boolean ubah(Menu item) {
         try (Connection conn = Database.buka();
-             PreparedStatement ps = conn.prepareStatement(SQL_UBAH)) {
+                PreparedStatement ps = conn.prepareStatement(SQL_UBAH)) {
             int idKategori = (item.getKategori() != null) ? item.getKategori().getIdKategori() : 0;
             ps.setInt(1, idKategori);
             ps.setString(2, item.getNamaMenu());
@@ -125,9 +171,11 @@ public class MenuDaoJdbc implements MenuDao {
     @Override
     public boolean hapus(int idMenu) {
         try (Connection conn = Database.buka();
-             PreparedStatement ps = conn.prepareStatement(SQL_HAPUS)) {
+                PreparedStatement ps = conn.prepareStatement(SQL_HAPUS)) {
             ps.setInt(1, idMenu);
             return ps.executeUpdate() > 0;
+        } catch (SQLIntegrityConstraintViolationException e) {
+            throw new DataAksesException("Menu tidak dapat dihapus karena masih dipakai oleh data transaksi.", e);
         } catch (SQLException e) {
             throw new DataAksesException("Gagal menghapus menu id=" + idMenu, e);
         }
