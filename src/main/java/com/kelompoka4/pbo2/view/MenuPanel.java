@@ -173,7 +173,7 @@ public class MenuPanel extends javax.swing.JPanel {
         lblKategori.setText("Kategori");
         fieldKategoriPanel.add(lblKategori, java.awt.BorderLayout.NORTH);
 
-        cmbKategori.setModel(new javax.swing.DefaultComboBoxModel<>(new Object[] { "Kopi", "Non-Kopi", "Makanan" }));
+        cmbKategori.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Kopi", "Non-Kopi", "Makanan" }));
         cmbKategori.setPreferredSize(new java.awt.Dimension(100, 32));
         fieldKategoriPanel.add(cmbKategori, java.awt.BorderLayout.CENTER);
 
@@ -225,8 +225,8 @@ public class MenuPanel extends javax.swing.JPanel {
         btnUbah.setPreferredSize(new java.awt.Dimension(84, 32));
         actionPanel.add(btnUbah);
 
-        btnHapus.setText("Nonaktifkan");
-        btnHapus.setPreferredSize(new java.awt.Dimension(108, 32));
+        btnHapus.setText("Hapus");
+        btnHapus.setPreferredSize(new java.awt.Dimension(84, 32));
         actionPanel.add(btnHapus);
 
         btnReset.setText("Reset");

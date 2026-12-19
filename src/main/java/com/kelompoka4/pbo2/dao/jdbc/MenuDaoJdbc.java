@@ -4,7 +4,7 @@ import com.kelompoka4.pbo2.config.Database;
 import com.kelompoka4.pbo2.dao.DataAksesException;
 import com.kelompoka4.pbo2.dao.MenuDao;
 import com.kelompoka4.pbo2.model.Menu;
-import com.kelompoka4.pbo2.model.kategori;
+import com.kelompoka4.pbo2.model.Kategori;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -182,7 +182,7 @@ public class MenuDaoJdbc implements MenuDao {
     }
 
     private Menu petakanBaris(ResultSet rs) throws SQLException {
-        kategori kat = new kategori();
+        Kategori kat = new Kategori();
         kat.setIdKategori(rs.getInt("id_kategori"));
         kat.setNamaKategori(rs.getString("nama_kategori"));
 

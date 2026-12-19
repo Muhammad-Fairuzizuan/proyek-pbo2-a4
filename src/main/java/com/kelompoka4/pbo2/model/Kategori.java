@@ -8,23 +8,33 @@ package com.kelompoka4.pbo2.model;
  *
  * @author FERDY
  */
-public class kategori {
+public class Kategori {
     private int idKategori;
     private String namaKategori;
 
-    public kategori() {
+    public Kategori() {
     }
 
-    public kategori(int idKategori, String namaKategori) {
+    public Kategori(int idKategori, String namaKategori) {
         this.idKategori = idKategori;
         this.namaKategori = namaKategori;
     }
 
-    public int getIdKategori() { return idKategori; }
-    public void setIdKategori(int idKategori) { this.idKategori = idKategori; }
+    public int getIdKategori() {
+        return idKategori;
+    }
 
-    public String getNamaKategori() { return namaKategori; }
-    public void setNamaKategori(String namaKategori) { this.namaKategori = namaKategori; }
+    public void setIdKategori(int idKategori) {
+        this.idKategori = idKategori;
+    }
+
+    public String getNamaKategori() {
+        return namaKategori;
+    }
+
+    public void setNamaKategori(String namaKategori) {
+        this.namaKategori = namaKategori;
+    }
 
     // Berguna agar tampil rapi di JComboBox
     @Override

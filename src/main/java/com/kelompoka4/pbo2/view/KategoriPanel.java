@@ -51,6 +51,10 @@ public class KategoriPanel extends javax.swing.JPanel {
         return txtNamaKategori;
     }
 
+    public JTextField getTxtCari() {
+        return txtCari;
+    }
+
     public JButton getBtnTambah() {
         return btnTambah;
     }
@@ -65,6 +69,10 @@ public class KategoriPanel extends javax.swing.JPanel {
 
     public JButton getBtnReset() {
         return btnReset;
+    }
+
+    public JButton getBtnCari() {
+        return btnCari;
     }
 
     public JTable getTblKategori() {
@@ -91,6 +99,11 @@ public class KategoriPanel extends javax.swing.JPanel {
         btnUbah = new javax.swing.JButton();
         btnHapus = new javax.swing.JButton();
         btnReset = new javax.swing.JButton();
+        tableContainerPanel = new javax.swing.JPanel();
+        searchPanel = new javax.swing.JPanel();
+        lblCari = new javax.swing.JLabel();
+        txtCari = new javax.swing.JTextField();
+        btnCari = new javax.swing.JButton();
         scrollPane = new javax.swing.JScrollPane();
         tblKategori = new javax.swing.JTable();
 
@@ -147,6 +160,22 @@ public class KategoriPanel extends javax.swing.JPanel {
 
         add(topPanel, java.awt.BorderLayout.NORTH);
 
+        tableContainerPanel.setLayout(new java.awt.BorderLayout(0, 8));
+
+        searchPanel.setLayout(new java.awt.BorderLayout(8, 0));
+
+        lblCari.setText("Cari Kategori:");
+        searchPanel.add(lblCari, java.awt.BorderLayout.WEST);
+
+        txtCari.setPreferredSize(new java.awt.Dimension(150, 30));
+        searchPanel.add(txtCari, java.awt.BorderLayout.CENTER);
+
+        btnCari.setText("Cari");
+        btnCari.setPreferredSize(new java.awt.Dimension(76, 30));
+        searchPanel.add(btnCari, java.awt.BorderLayout.EAST);
+
+        tableContainerPanel.add(searchPanel, java.awt.BorderLayout.NORTH);
+
         tblKategori.setModel(new javax.swing.table.DefaultTableModel(
             new Object [][] {
 
@@ -170,7 +199,9 @@ public class KategoriPanel extends javax.swing.JPanel {
         });
         scrollPane.setViewportView(tblKategori);
 
-        add(scrollPane, java.awt.BorderLayout.CENTER);
+        tableContainerPanel.add(scrollPane, java.awt.BorderLayout.CENTER);
+
+        add(tableContainerPanel, java.awt.BorderLayout.CENTER);
     }// </editor-fold>//GEN-END:initComponents
 
     private void btnResetActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnResetActionPerformed
@@ -187,17 +218,22 @@ public class KategoriPanel extends javax.swing.JPanel {
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JPanel actionPanel;
+    private javax.swing.JButton btnCari;
     private javax.swing.JButton btnHapus;
     private javax.swing.JButton btnReset;
     private javax.swing.JButton btnTambah;
     private javax.swing.JButton btnUbah;
     private javax.swing.JPanel fieldPanel;
     private javax.swing.JPanel formPanel;
+    private javax.swing.JLabel lblCari;
     private javax.swing.JLabel lblJudul;
     private javax.swing.JLabel lblNamaKategori;
     private javax.swing.JScrollPane scrollPane;
+    private javax.swing.JPanel searchPanel;
+    private javax.swing.JPanel tableContainerPanel;
     private javax.swing.JTable tblKategori;
     private javax.swing.JPanel topPanel;
+    private javax.swing.JTextField txtCari;
     private javax.swing.JTextField txtNamaKategori;
     // End of variables declaration//GEN-END:variables
 }

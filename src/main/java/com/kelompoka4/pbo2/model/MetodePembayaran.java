@@ -9,7 +9,5 @@ package com.kelompoka4.pbo2.model;
  * @author FERDY
  */
 public enum MetodePembayaran {
-    TUNAI,
-    QRIS,
-    TRANSFER
+    TUNAI
 }

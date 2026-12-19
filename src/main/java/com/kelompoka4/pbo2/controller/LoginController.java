@@ -5,7 +5,9 @@
 package com.kelompoka4.pbo2.controller;
 
 import com.kelompoka4.pbo2.dao.KategoriDao;
-import com.kelompoka4.pbo2.dao.memori.KategoriDaoMemori;
+import com.kelompoka4.pbo2.dao.MenuDao;
+import com.kelompoka4.pbo2.dao.jdbc.KategoriDaoJdbc;
+import com.kelompoka4.pbo2.dao.jdbc.MenuDaoJdbc;
 import com.kelompoka4.pbo2.model.Role;
 import com.kelompoka4.pbo2.view.LoginFrame;
 import com.kelompoka4.pbo2.view.MainFrame;
@@ -43,12 +45,18 @@ public class LoginController {
 
         loginFrame.tampilkanPesan("Login berhasil sebagai " + namaUserAktif + " (" + roleAktif.name() + ").");
 
-        KategoriDao kategoriDao = new KategoriDaoMemori();
+        KategoriDao kategoriDao = new KategoriDaoJdbc();
+        MenuDao menuDao = new MenuDaoJdbc();
 
         MainFrame mainFrame = new MainFrame();
         mainFrame.setInfoPengguna(namaUserAktif, roleAktif);
-        new KategoriController(mainFrame.getKategoriPanel(), kategoriDao);
-        new MenuController(mainFrame.getMenuPanel());
+        KategoriController kategoriController = new KategoriController(mainFrame.getKategoriPanel(), kategoriDao);
+        MenuController menuController = new MenuController(mainFrame.getMenuPanel(), menuDao, kategoriDao);
+        mainFrame.setOnKategoriOpened(kategoriController::muatData);
+        mainFrame.setOnMenuOpened(() -> {
+            menuController.muatKategoriCombo();
+            menuController.muatData();
+        });
         new LaporanController(mainFrame.getLaporanPanel());
         new PenggunaController(mainFrame.getPenggunaPanel());
         new PengeluaranController(mainFrame.getPengeluaranPanel());

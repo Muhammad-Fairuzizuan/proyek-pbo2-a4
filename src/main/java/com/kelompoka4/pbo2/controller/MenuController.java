@@ -10,7 +10,7 @@ import com.kelompoka4.pbo2.dao.MenuDao;
 import com.kelompoka4.pbo2.dao.jdbc.KategoriDaoJdbc;
 import com.kelompoka4.pbo2.dao.jdbc.MenuDaoJdbc;
 import com.kelompoka4.pbo2.model.Menu;
-import com.kelompoka4.pbo2.model.kategori;
+import com.kelompoka4.pbo2.model.Kategori;
 import com.kelompoka4.pbo2.view.MenuPanel;
 import java.util.List;
 import java.util.Optional;
@@ -52,8 +52,11 @@ public class MenuController {
     private void jalankan(Runnable aksi) {
         try {
             aksi.run();
-        } catch (IllegalArgumentException | DataAksesException ex) {
+        } catch (IllegalArgumentException ex) {
             view.tampilkanError(ex.getMessage());
+        } catch (DataAksesException ex) {
+            String detail = ex.getCause() == null ? "" : "\n\nDetail: " + ex.getCause().getMessage();
+            view.tampilkanError(ex.getMessage() + detail);
         }
     }
 
@@ -63,13 +66,13 @@ public class MenuController {
             DefaultComboBoxModel<Object> comboModel =
                     (DefaultComboBoxModel<Object>) view.getCmbKategori().getModel();
             comboModel.removeAllElements();
-            for (kategori kat : kategoriDao.cariSemua()) {
+            for (Kategori kat : kategoriDao.cariSemua()) {
                 comboModel.addElement(kat);
             }
             if (pilihanSebelumnya != null) {
                 for (int i = 0; i < comboModel.getSize(); i++) {
                     Object item = comboModel.getElementAt(i);
-                    if (pilihanSebelumnya instanceof kategori prev && item instanceof kategori curr) {
+                    if (pilihanSebelumnya instanceof Kategori prev && item instanceof Kategori curr) {
                         if (prev.getIdKategori() == curr.getIdKategori()) {
                             comboModel.setSelectedItem(item);
                             break;
@@ -116,9 +119,9 @@ public class MenuController {
         }
     }
 
-    private kategori ambilKategoriTerpilih() {
+    private Kategori ambilKategoriTerpilih() {
         Object selected = view.getCmbKategori().getSelectedItem();
-        if (selected instanceof kategori kat) {
+        if (selected instanceof Kategori kat) {
             return kat;
         }
         if (selected != null) {
@@ -138,7 +141,7 @@ public class MenuController {
     public void tambahMenu() {
         jalankan(() -> {
             String nama = view.getTxtNamaMenu().getText().trim();
-            kategori kat = ambilKategoriTerpilih();
+            Kategori kat = ambilKategoriTerpilih();
             if (nama.isEmpty() || kat == null) {
                 throw new IllegalArgumentException("Nama menu dan kategori wajib diisi.");
             }
@@ -178,7 +181,7 @@ public class MenuController {
                 throw new IllegalArgumentException("Pilih baris menu yang ingin diubah.");
             }
             String nama = view.getTxtNamaMenu().getText().trim();
-            kategori kat = ambilKategoriTerpilih();
+            Kategori kat = ambilKategoriTerpilih();
             if (nama.isEmpty() || kat == null) {
                 throw new IllegalArgumentException("Nama menu dan kategori wajib diisi.");
             }

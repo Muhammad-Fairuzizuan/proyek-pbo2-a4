@@ -2,7 +2,7 @@ package com.kelompoka4.pbo2.model;
 
 public class Menu {
     private int idMenu;
-    private kategori kategori;
+    private Kategori kategori;
     private String namaMenu;
     private double harga;
     private int stok;
@@ -13,7 +13,7 @@ public class Menu {
         this.aktif = true;
     }
 
-    public Menu(int idMenu, kategori kategori, String namaMenu, double harga, int stok, boolean aktif) {
+    public Menu(int idMenu, Kategori kategori, String namaMenu, double harga, int stok, boolean aktif) {
         this.idMenu = idMenu;
         this.kategori = kategori;
         this.namaMenu = namaMenu;
@@ -30,11 +30,11 @@ public class Menu {
         this.idMenu = idMenu;
     }
 
-    public kategori getKategori() {
+    public Kategori getKategori() {
         return kategori;
     }
 
-    public void setKategori(kategori kategori) {
+    public void setKategori(Kategori kategori) {
         this.kategori = kategori;
     }
 

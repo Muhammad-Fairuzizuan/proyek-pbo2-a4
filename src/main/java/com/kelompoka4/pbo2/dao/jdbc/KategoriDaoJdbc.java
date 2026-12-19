@@ -3,7 +3,7 @@ package com.kelompoka4.pbo2.dao.jdbc;
 import com.kelompoka4.pbo2.config.Database;
 import com.kelompoka4.pbo2.dao.DataAksesException;
 import com.kelompoka4.pbo2.dao.KategoriDao;
-import com.kelompoka4.pbo2.model.kategori;
+import com.kelompoka4.pbo2.model.Kategori;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -31,8 +31,8 @@ public class KategoriDaoJdbc implements KategoriDao {
             "DELETE FROM kategori WHERE id_kategori = ?";
 
     @Override
-    public List<kategori> cariSemua() {
-        List<kategori> daftar = new ArrayList<>();
+    public List<Kategori> cariSemua() {
+        List<Kategori> daftar = new ArrayList<>();
         try (Connection conn = Database.buka();
                 PreparedStatement ps = conn.prepareStatement(SQL_CARI_SEMUA);
                 ResultSet rs = ps.executeQuery()) {
@@ -46,7 +46,7 @@ public class KategoriDaoJdbc implements KategoriDao {
     }
 
     @Override
-    public Optional<kategori> cariBerdasarkanId(int idKategori) {
+    public Optional<Kategori> cariBerdasarkanId(int idKategori) {
         try (Connection conn = Database.buka();
                 PreparedStatement ps = conn.prepareStatement(SQL_CARI_ID)) {
             ps.setInt(1, idKategori);
@@ -62,8 +62,8 @@ public class KategoriDaoJdbc implements KategoriDao {
     }
 
     @Override
-    public List<kategori> cari(String kataKunci) {
-        List<kategori> daftar = new ArrayList<>();
+    public List<Kategori> cari(String kataKunci) {
+        List<Kategori> daftar = new ArrayList<>();
         String pola = "%" + (kataKunci == null ? "" : kataKunci.trim()) + "%";
         try (Connection conn = Database.buka();
                 PreparedStatement ps = conn.prepareStatement(SQL_CARI)) {
@@ -80,7 +80,7 @@ public class KategoriDaoJdbc implements KategoriDao {
     }
 
     @Override
-    public Optional<kategori> cariBerdasarkanNama(String nama) {
+    public Optional<Kategori> cariBerdasarkanNama(String nama) {
         if (nama == null || nama.trim().isEmpty()) {
             return Optional.empty();
         }
@@ -99,7 +99,7 @@ public class KategoriDaoJdbc implements KategoriDao {
     }
 
     @Override
-    public kategori simpan(kategori item) {
+    public Kategori simpan(Kategori item) {
         try (Connection conn = Database.buka();
                 PreparedStatement ps = conn.prepareStatement(
                         SQL_SIMPAN, Statement.RETURN_GENERATED_KEYS)) {
@@ -117,7 +117,7 @@ public class KategoriDaoJdbc implements KategoriDao {
     }
 
     @Override
-    public boolean ubah(kategori item) {
+    public boolean ubah(Kategori item) {
         try (Connection conn = Database.buka();
                 PreparedStatement ps = conn.prepareStatement(SQL_UBAH)) {
             ps.setString(1, item.getNamaKategori());
@@ -141,8 +141,8 @@ public class KategoriDaoJdbc implements KategoriDao {
         }
     }
 
-    private kategori petakanBaris(ResultSet rs) throws SQLException {
-        kategori item = new kategori();
+    private Kategori petakanBaris(ResultSet rs) throws SQLException {
+        Kategori item = new Kategori();
         item.setIdKategori(rs.getInt("id_kategori"));
         item.setNamaKategori(rs.getString("nama_kategori"));
         return item;

@@ -1,22 +1,22 @@
 package com.kelompoka4.pbo2.dao;
 
-import com.kelompoka4.pbo2.model.kategori;
+import com.kelompoka4.pbo2.model.Kategori;
 import java.util.List;
 import java.util.Optional;
 
 public interface KategoriDao {
 
-    List<kategori> cariSemua();
+    List<Kategori> cariSemua();
 
-    Optional<kategori> cariBerdasarkanId(int idKategori);
+    Optional<Kategori> cariBerdasarkanId(int idKategori);
 
-    List<kategori> cari(String kataKunci);
+    List<Kategori> cari(String kataKunci);
 
-    Optional<kategori> cariBerdasarkanNama(String nama);
+    Optional<Kategori> cariBerdasarkanNama(String nama);
 
-    kategori simpan(kategori item);
+    Kategori simpan(Kategori item);
 
-    boolean ubah(kategori item);
+    boolean ubah(Kategori item);
 
     boolean hapus(int idKategori);
 }

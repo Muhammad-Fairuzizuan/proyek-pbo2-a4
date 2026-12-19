@@ -125,7 +125,7 @@ public class PembayaranDialog extends javax.swing.JDialog {
 
         lblMetode.setText("Metode Pembayaran");
 
-        cmbMetode.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "TUNAI", "QRIS", "TRANSFER" }));
+        cmbMetode.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "TUNAI" }));
 
         lblNominal.setText("Nominal Diterima");
 

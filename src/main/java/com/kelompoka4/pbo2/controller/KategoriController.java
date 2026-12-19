@@ -3,7 +3,7 @@ package com.kelompoka4.pbo2.controller;
 import com.kelompoka4.pbo2.dao.DataAksesException;
 import com.kelompoka4.pbo2.dao.KategoriDao;
 import com.kelompoka4.pbo2.dao.jdbc.KategoriDaoJdbc;
-import com.kelompoka4.pbo2.model.kategori;
+import com.kelompoka4.pbo2.model.Kategori;
 import com.kelompoka4.pbo2.view.KategoriPanel;
 import java.util.List;
 import java.util.Optional;
@@ -37,16 +37,33 @@ public class KategoriController {
         view.getBtnUbah().addActionListener(e -> ubahKategori());
         view.getBtnHapus().addActionListener(e -> hapusKategori());
         view.getBtnReset().addActionListener(e -> view.resetForm());
+        view.getBtnCari().addActionListener(e -> cariKategori());
+        view.getTxtCari().addActionListener(e -> cariKategori());
     }
 
     private void jalankan(Runnable aksi) {
         try {
             aksi.run();
-        } catch (IllegalArgumentException | DataAksesException ex) {
+        } catch (IllegalArgumentException ex) {
             if (view != null) {
                 view.tampilkanError(ex.getMessage());
             }
+        } catch (DataAksesException ex) {
+            if (view != null) {
+                String detail = ex.getCause() == null ? "" : "\n\nDetail: " + ex.getCause().getMessage();
+                view.tampilkanError(ex.getMessage() + detail);
+            }
         }
+    }
+
+    public void cariKategori() {
+        if (view == null) {
+            return;
+        }
+        jalankan(() -> {
+            String keyword = view.getTxtCari().getText().trim();
+            tampilkanKeTabel(cariKategori(keyword));
+        });
     }
 
     public void muatData() {
@@ -56,10 +73,10 @@ public class KategoriController {
         jalankan(() -> tampilkanKeTabel(kategoriDao.cariSemua()));
     }
 
-    private void tampilkanKeTabel(List<kategori> daftar) {
+    private void tampilkanKeTabel(List<Kategori> daftar) {
         DefaultTableModel model = view.getTableModel();
         model.setRowCount(0);
-        for (kategori item : daftar) {
+        for (Kategori item : daftar) {
             model.addRow(new Object[]{
                 item.getIdKategori(),
                 item.getNamaKategori()
@@ -67,29 +84,29 @@ public class KategoriController {
         }
     }
 
-    public List<kategori> ambilSemuaKategori() {
+    public List<Kategori> ambilSemuaKategori() {
         return kategoriDao.cariSemua();
     }
 
-    public Optional<kategori> cariKategori(int idKategori) {
+    public Optional<Kategori> cariKategori(int idKategori) {
         return kategoriDao.cariBerdasarkanId(idKategori);
     }
 
-    public List<kategori> cariKategori(String kataKunci) {
+    public List<Kategori> cariKategori(String kataKunci) {
         return (kataKunci == null || kataKunci.trim().isEmpty())
                 ? kategoriDao.cariSemua()
                 : kategoriDao.cari(kataKunci);
     }
 
     private boolean isDuplikatNama(String namaKategori, Integer excludeId) {
-        Optional<kategori> existing = kategoriDao.cariBerdasarkanNama(namaKategori);
+        Optional<Kategori> existing = kategoriDao.cariBerdasarkanNama(namaKategori);
         if (existing.isEmpty()) {
             return false;
         }
         return excludeId == null || existing.get().getIdKategori() != excludeId;
     }
 
-    public kategori tambahKategori(String namaKategori) {
+    public Kategori tambahKategori(String namaKategori) {
         if (namaKategori == null || namaKategori.trim().isEmpty()) {
             throw new IllegalArgumentException("Nama kategori tidak boleh kosong!");
         }
@@ -97,7 +114,7 @@ public class KategoriController {
         if (isDuplikatNama(bersih, null)) {
             throw new IllegalArgumentException("Nama kategori sudah terdaftar.");
         }
-        return kategoriDao.simpan(new kategori(0, bersih));
+        return kategoriDao.simpan(new Kategori(0, bersih));
     }
 
     public void tambahKategori() {
@@ -123,7 +140,7 @@ public class KategoriController {
         if (isDuplikatNama(bersih, idKategori)) {
             throw new IllegalArgumentException("Nama kategori sudah digunakan oleh data lain.");
         }
-        return kategoriDao.ubah(new kategori(idKategori, bersih));
+        return kategoriDao.ubah(new Kategori(idKategori, bersih));
     }
 
     public void ubahKategori() {

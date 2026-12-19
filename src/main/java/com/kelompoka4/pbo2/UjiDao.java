@@ -5,7 +5,7 @@ import com.kelompoka4.pbo2.dao.MenuDao;
 import com.kelompoka4.pbo2.dao.jdbc.KategoriDaoJdbc;
 import com.kelompoka4.pbo2.dao.jdbc.MenuDaoJdbc;
 import com.kelompoka4.pbo2.model.Menu;
-import com.kelompoka4.pbo2.model.kategori;
+import com.kelompoka4.pbo2.model.Kategori;
 import java.util.List;
 
 public class UjiDao {
@@ -13,9 +13,9 @@ public class UjiDao {
         KategoriDao kategoriDao = new KategoriDaoJdbc();
         MenuDao menuDao = new MenuDaoJdbc();
 
-        List<kategori> daftarKategori = kategoriDao.cariSemua();
+        List<Kategori> daftarKategori = kategoriDao.cariSemua();
         System.out.println("=== DAFTAR KATEGORI (" + daftarKategori.size() + ") ===");
-        for (kategori k : daftarKategori) {
+        for (Kategori k : daftarKategori) {
             System.out.println(k.getIdKategori() + " - " + k.getNamaKategori());
         }
 
