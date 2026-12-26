@@ -23,10 +23,11 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import javax.swing.JFileChooser;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.DefaultTableModel;
 
 /**
- * 
+ *
  * @author Akmall
  */
 public class LaporanController {
@@ -35,7 +36,7 @@ public class LaporanController {
         "ID", "Tanggal", "Kasir", "Status", "Metode", "Total Bayar", "Diterima", "Kembalian"
     };
     private static final String[] KOLOM_RINGKASAN_MENU = {
-        "Nama Menu", "Kategori", "Total Qty", "Total Omzet"
+        "Nama Menu", "Kategori", "Total Terjual", "Total Omzet"
     };
     private static final LocalDate TANGGAL_MIN = LocalDate.of(2000, 1, 1);
     private static final LocalDate TANGGAL_MAX = LocalDate.of(2099, 12, 31);
@@ -58,8 +59,16 @@ public class LaporanController {
     public LaporanController(LaporanPanel view, LaporanDao laporanDao) {
         this.view = view;
         this.laporanDao = laporanDao;
+        setTanggalDefault();
         initListeners();
         view.setRingkasan(0, 0);
+    }
+
+    private void setTanggalDefault() {
+        LocalDate hariIni = LocalDate.now();
+        LocalDate awalBulan = hariIni.withDayOfMonth(1);
+        view.getTxtTanggalMulai().setText(awalBulan.format(DateTimeFormatter.ISO_LOCAL_DATE));
+        view.getTxtTanggalAkhir().setText(hariIni.format(DateTimeFormatter.ISO_LOCAL_DATE));
     }
 
     private void initListeners() {
@@ -110,7 +119,7 @@ public class LaporanController {
             return;
         }
 
-        // LaporanDaoJdbc memanggil Date.valueOf(...), jadi pastikan selalu non-null
+        // LaporanDaoJdbc memakai Date.valueOf(...), jadi pastikan selalu non-null
         LocalDate mulaiQuery = (mulai != null) ? mulai : TANGGAL_MIN;
         LocalDate akhirQuery = (akhir != null) ? akhir : TANGGAL_MAX;
 
@@ -131,8 +140,7 @@ public class LaporanController {
                         ? laporanDao.cariRingkasanPerMenu(mulaiQuery, akhirQuery)
                         : Collections.emptyList();
                 tampilkanRingkasanMenu(dataRingkasan);
-                // Ambil total pemasukan dari transaksi LUNAS agar konsisten dengan mode Daftar Transaksi
-                // (karena LaporanDaoJdbc.cariRingkasanPerMenu belum memfilter p.status = 'LUNAS')
+                // Samakan angka kartu Pemasukan ke transaksi LUNAS agar konsisten dengan mode Daftar Transaksi
                 totalPemasukan = hitungTotalPemasukanLunas(mulaiQuery, akhirQuery);
             } else {
                 String statusFilter = getFilterStatus();
@@ -156,8 +164,13 @@ public class LaporanController {
         if (laporanDao == null) {
             return 0.0;
         }
+        List<ItemLaporanTransaksi> daftarLunas =
+                laporanDao.cariDaftarTransaksi(mulaiQuery, akhirQuery, "LUNAS");
+        if (daftarLunas == null) {
+            return 0.0;
+        }
         double total = 0.0;
-        for (ItemLaporanTransaksi item : laporanDao.cariDaftarTransaksi(mulaiQuery, akhirQuery, "LUNAS")) {
+        for (ItemLaporanTransaksi item : daftarLunas) {
             if (item != null) {
                 total += item.getTotalBayar();
             }
@@ -236,6 +249,7 @@ public class LaporanController {
         }
 
         JFileChooser chooser = new JFileChooser();
+        chooser.setFileFilter(new FileNameExtensionFilter("File CSV (*.csv)", "csv"));
         String namaDefault = view.getCmbJenisLaporan().getSelectedIndex() == 1
                 ? "laporan-ringkasan-menu.csv" : "laporan-transaksi.csv";
         chooser.setSelectedFile(new File(namaDefault));
@@ -251,6 +265,9 @@ public class LaporanController {
 
         try (BufferedWriter writer = new BufferedWriter(
                 new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8))) {
+            // Sisipkan UTF-8 BOM agar Excel langsung mengenali encoding karakter UTF-8
+            writer.write('\uFEFF');
+
             int colCount = model.getColumnCount();
             for (int c = 0; c < colCount; c++) {
                 if (c > 0) {

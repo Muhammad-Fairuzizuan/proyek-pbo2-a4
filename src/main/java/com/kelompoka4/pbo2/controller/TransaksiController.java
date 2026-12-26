@@ -18,12 +18,17 @@ import com.kelompoka4.pbo2.model.Pembayaran;
 import com.kelompoka4.pbo2.model.Pengguna;
 import com.kelompoka4.pbo2.model.Pesanan;
 import com.kelompoka4.pbo2.model.StatusPesanan;
+import com.kelompoka4.pbo2.service.PembayaranService;
+import com.kelompoka4.pbo2.service.PesananService;
+import com.kelompoka4.pbo2.view.PembayaranDialog;
+import com.kelompoka4.pbo2.view.TransaksiPanel;
+import java.awt.Frame;
+import java.awt.Window;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.Locale;
+import javax.swing.SwingUtilities;
 
 /**
  *
@@ -31,63 +36,333 @@ import java.util.Optional;
  */
 public class TransaksiController {
 
+    private static final Locale LOCALE_ID = Locale.forLanguageTag("id-ID");
+
+    private final TransaksiPanel view;
     private final MenuDao menuDao;
-    private final PesananDao pesananDao;
-    private final PembayaranDao pembayaranDao;
+    private final PesananService pesananService;
+    private final PembayaranService pembayaranService;
     private final List<DetailPesanan> keranjang = new ArrayList<>();
 
-    public TransaksiController() {
-        this(new MenuDaoJdbc(), new PesananDaoJdbc(), new PembayaranDaoJdbc());
+    public TransaksiController(TransaksiPanel view) {
+        this(view, new MenuDaoJdbc(), new PesananDaoJdbc(), new PembayaranDaoJdbc());
     }
 
-    public TransaksiController(MenuDao menuDao) {
-        this(menuDao, new PesananDaoJdbc(), new PembayaranDaoJdbc());
+    public TransaksiController(
+            TransaksiPanel view,
+            MenuDao menuDao,
+            PesananDao pesananDao,
+            PembayaranDao pembayaranDao) {
+        this(
+                view,
+                menuDao,
+                new PesananService(pesananDao, menuDao),
+                new PembayaranService(pembayaranDao, pesananDao)
+        );
     }
 
-    public TransaksiController(MenuDao menuDao, PesananDao pesananDao, PembayaranDao pembayaranDao) {
+    public TransaksiController(
+            TransaksiPanel view,
+            MenuDao menuDao,
+            PesananService pesananService,
+            PembayaranService pembayaranService) {
+        this.view = view;
         this.menuDao = menuDao;
-        this.pesananDao = pesananDao;
-        this.pembayaranDao = pembayaranDao;
+        this.pesananService = pesananService;
+        this.pembayaranService = pembayaranService;
+        initListeners();
+        muatDaftarMenu();
+        view.tampilkanKeranjang(null);
     }
 
-    public List<Menu> ambilSemuaMenuAktif() {
-        List<Menu> hasil = new ArrayList<>();
-        for (Menu m : menuDao.cariSemua()) {
-            if (m != null && m.isAktif()) {
-                hasil.add(m);
+    private void initListeners() {
+        view.getBtnTambahItem().addActionListener(e -> jalankan(this::tambahItem));
+        view.getBtnHapusItem().addActionListener(e -> jalankan(this::hapusItem));
+        view.getBtnSimpanPesanan().addActionListener(e -> jalankan(this::simpanPesanan));
+        view.getBtnBayar().addActionListener(e -> jalankan(this::bukaDialogPembayaran));
+    }
+
+    private void jalankan(Runnable aksi) {
+        jalankan(aksi, null);
+    }
+
+    private void jalankan(Runnable aksi, PembayaranDialog dialog) {
+        try {
+            aksi.run();
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            tampilkanError(ex.getMessage(), dialog);
+        } catch (DataAksesException ex) {
+            tampilkanError(formatPesanError(ex), dialog);
+        }
+    }
+
+    private void tampilkanError(String pesan, PembayaranDialog dialog) {
+        if (dialog != null) {
+            dialog.tampilkanError(pesan);
+        } else {
+            view.tampilkanError(pesan);
+        }
+    }
+
+    private String formatPesanError(DataAksesException ex) {
+        String pesan = ex.getMessage();
+        if (ex.getCause() != null
+                && ex.getCause().getMessage() != null
+                && (pesan == null || !pesan.contains(ex.getCause().getMessage()))) {
+            return (pesan == null ? "" : pesan) + "\n\nDetail: " + ex.getCause().getMessage();
+        }
+        return pesan;
+    }
+
+    public void muatDaftarMenu() {
+        jalankan(() -> {
+            List<Menu> menuAktif = new ArrayList<>();
+            for (Menu m : menuDao.cariSemua()) {
+                if (m != null && m.isAktif()) {
+                    menuAktif.add(m);
+                }
             }
-        }
-        return hasil;
+            view.tampilkanMenu(menuAktif);
+        });
     }
 
-    public boolean tambahPesanan(Menu menu, int jumlah) {
-        if (menu == null || jumlah <= 0 || !menu.isTersedia() || jumlah > menu.getStok()) {
-            return false;
+    private void tambahItem() {
+        int idMenu = view.getSelectedMenuId();
+        if (idMenu <= 0) {
+            throw new IllegalArgumentException("Pilih menu pada daftar menu terlebih dahulu.");
         }
+
+        Object nilaiSpinner = view.getSpnJumlah().getValue();
+        int jumlah = (nilaiSpinner instanceof Number n) ? n.intValue() : 0;
+        if (jumlah <= 0) {
+            throw new IllegalArgumentException("Jumlah item harus lebih dari 0.");
+        }
+
+        Menu menu = menuDao.cariBerdasarkanId(idMenu)
+                .orElseThrow(() -> new IllegalArgumentException("Menu tidak ditemukan di database."));
+
+        if (!menu.isAktif()) {
+            throw new IllegalArgumentException("Menu '" + menu.getNamaMenu() + "' sedang tidak aktif.");
+        }
+
         for (DetailPesanan d : keranjang) {
             if (d.getMenu() != null && d.getMenu().getIdMenu() == menu.getIdMenu()) {
                 int totalQty = d.getJumlah() + jumlah;
                 if (totalQty > menu.getStok()) {
-                    return false;
+                    throw new IllegalArgumentException(
+                            "Stok menu '" + menu.getNamaMenu()
+                            + "' tidak mencukupi. Sisa stok: " + menu.getStok());
                 }
+                d.setMenu(menu);
                 d.setJumlah(totalQty);
-                return true;
+                d.setHargaSatuan(menu.getHarga());
+                d.hitungSubtotal();
+                view.tampilkanKeranjang(buatDraftPesanan(null));
+                view.getSpnJumlah().setValue(1);
+                return;
             }
         }
-        keranjang.add(new DetailPesanan(menu, jumlah));
-        return true;
+
+        if (jumlah > menu.getStok()) {
+            throw new IllegalArgumentException(
+                    "Stok menu '" + menu.getNamaMenu()
+                    + "' tidak mencukupi. Sisa stok: " + menu.getStok());
+        }
+
+        DetailPesanan detailBaru = new DetailPesanan(menu, jumlah);
+        detailBaru.setHargaSatuan(menu.getHarga());
+        detailBaru.hitungSubtotal();
+        keranjang.add(detailBaru);
+
+        view.tampilkanKeranjang(buatDraftPesanan(null));
+        view.getSpnJumlah().setValue(1);
     }
 
-    public void hapusPesanan(int idMenu) {
-        keranjang.removeIf(d -> d.getMenu() != null && d.getMenu().getIdMenu() == idMenu);
+    private void hapusItem() {
+        int baris = view.getSelectedKeranjangRow();
+        if (baris < 0 || baris >= keranjang.size()) {
+            throw new IllegalArgumentException("Pilih item pada keranjang yang ingin dihapus.");
+        }
+        keranjang.remove(baris);
+        view.tampilkanKeranjang(keranjang.isEmpty() ? null : buatDraftPesanan(null));
+    }
+
+    private void simpanPesanan() {
+        if (keranjang.isEmpty()) {
+            throw new IllegalArgumentException("Keranjang pesanan masih kosong.");
+        }
+        Pengguna kasir = ambilPenggunaAktifValid();
+        sinkronkanKeranjangDenganDb();
+
+        Pesanan tersimpan = pesananService.buatPesanan(buatDraftPesanan(kasir));
+        resetKeranjang();
+        muatDaftarMenu();
+
+        view.tampilkanPesan(
+                "Pesanan #" + tersimpan.getIdPesanan()
+                + " berhasil disimpan dengan status " + tersimpan.getStatus() + ".\n"
+                + "Total Bayar: " + formatRupiah(tersimpan.getTotalBayar())
+        );
+    }
+
+    private void bukaDialogPembayaran() {
+        if (keranjang.isEmpty()) {
+            throw new IllegalArgumentException("Keranjang pesanan masih kosong.");
+        }
+        Pengguna kasir = ambilPenggunaAktifValid();
+        sinkronkanKeranjangDenganDb();
+
+        double totalBayar = hitungTotal();
+        Window ancestor = SwingUtilities.getWindowAncestor(view);
+        Frame parent = (ancestor instanceof Frame f) ? f : null;
+
+        PembayaranDialog dialog = new PembayaranDialog(parent, true);
+        dialog.tampilkanTotal(totalBayar);
+        dialog.getTxtNominalDiterima().setText("");
+
+        final Pesanan[] pesananMenunggu = {null};
+        final boolean[] lunas = {false};
+
+        dialog.getBtnKonfirmasi().addActionListener(e -> jalankan(() -> {
+            Object selectedMetode = dialog.getCmbMetode().getSelectedItem();
+            MetodePembayaran metode;
+            try {
+                metode = MetodePembayaran.valueOf(
+                        String.valueOf(selectedMetode).trim().toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException ex) {
+                throw new IllegalArgumentException("Metode pembayaran tidak valid.");
+            }
+            if (metode != MetodePembayaran.TUNAI) {
+                throw new IllegalArgumentException("Metode pembayaran yang didukung saat ini hanya TUNAI.");
+            }
+
+            String teksNominal = dialog.getTxtNominalDiterima().getText().trim();
+            if (teksNominal.isEmpty()) {
+                throw new IllegalArgumentException("Nominal diterima wajib diisi.");
+            }
+            double nominalDiterima;
+            try {
+                nominalDiterima = Double.parseDouble(teksNominal);
+            } catch (NumberFormatException ex) {
+                throw new IllegalArgumentException("Nominal diterima harus berupa angka (contoh: 50000).");
+            }
+            if (!Double.isFinite(nominalDiterima) || nominalDiterima <= 0) {
+                throw new IllegalArgumentException("Nominal diterima harus lebih dari 0.");
+            }
+
+            double targetTotal = (pesananMenunggu[0] != null)
+                    ? pesananMenunggu[0].getTotalBayar()
+                    : totalBayar;
+            if (nominalDiterima < targetTotal) {
+                throw new IllegalArgumentException(
+                        "Nominal diterima (" + formatRupiah(nominalDiterima)
+                        + ") kurang dari total bayar (" + formatRupiah(targetTotal) + ").");
+            }
+
+            if (pesananMenunggu[0] == null) {
+                pesananMenunggu[0] = pesananService.buatPesanan(buatDraftPesanan(kasir));
+            }
+
+            if (nominalDiterima < pesananMenunggu[0].getTotalBayar()) {
+                dialog.tampilkanTotal(pesananMenunggu[0].getTotalBayar());
+                throw new IllegalArgumentException(
+                        "Total bayar berubah menjadi " + formatRupiah(pesananMenunggu[0].getTotalBayar())
+                        + ". Nominal diterima belum mencukupi.");
+            }
+
+            Pembayaran pembayaran = pembayaranService.prosesPembayaran(
+                    pesananMenunggu[0].getIdPesanan(),
+                    metode,
+                    nominalDiterima
+            );
+            lunas[0] = true;
+
+            dialog.tampilkanKembalian(pembayaran.getKembalian());
+            dialog.tampilkanPesan(
+                    "Pembayaran berhasil!\n"
+                    + "ID Pesanan: #" + pesananMenunggu[0].getIdPesanan() + "\n"
+                    + "Metode: " + pembayaran.getMetode() + "\n"
+                    + "Total Bayar: " + formatRupiah(pesananMenunggu[0].getTotalBayar()) + "\n"
+                    + "Nominal Diterima: " + formatRupiah(pembayaran.getNominalDiterima()) + "\n"
+                    + "Kembalian: " + formatRupiah(pembayaran.getKembalian())
+            );
+            dialog.dispose();
+        }, dialog));
+
+        dialog.getTxtNominalDiterima().addActionListener(e -> dialog.getBtnKonfirmasi().doClick());
+        dialog.setLocationRelativeTo(parent);
+        SwingUtilities.invokeLater(dialog.getTxtNominalDiterima()::requestFocusInWindow);
+        dialog.setVisible(true);
+
+        if (lunas[0]) {
+            resetKeranjang();
+            muatDaftarMenu();
+        } else if (pesananMenunggu[0] != null) {
+            int idTersimpan = pesananMenunggu[0].getIdPesanan();
+            resetKeranjang();
+            muatDaftarMenu();
+            view.tampilkanPesan(
+                    "Pembayaran belum selesai. Pesanan #" + idTersimpan
+                    + " tetap tersimpan dengan status DISIMPAN.");
+        }
+    }
+
+    private void sinkronkanKeranjangDenganDb() {
+        try {
+            for (DetailPesanan d : keranjang) {
+                if (d == null || d.getMenu() == null || d.getMenu().getIdMenu() <= 0) {
+                    throw new IllegalArgumentException("Data menu pada keranjang tidak valid.");
+                }
+                if (d.getJumlah() <= 0) {
+                    throw new IllegalArgumentException("Jumlah item harus lebih dari 0.");
+                }
+                Menu menuDb = menuDao.cariBerdasarkanId(d.getMenu().getIdMenu())
+                        .orElseThrow(() -> new IllegalArgumentException(
+                                "Menu '" + d.getMenu().getNamaMenu() + "' tidak ditemukan di database."));
+                if (!menuDb.isAktif()) {
+                    throw new IllegalArgumentException(
+                            "Menu '" + menuDb.getNamaMenu() + "' sedang tidak aktif.");
+                }
+                if (menuDb.getStok() < d.getJumlah()) {
+                    throw new IllegalArgumentException(
+                            "Stok menu '" + menuDb.getNamaMenu()
+                            + "' tidak mencukupi. Sisa stok: " + menuDb.getStok());
+                }
+                d.setMenu(menuDb);
+                d.setHargaSatuan(menuDb.getHarga());
+                d.hitungSubtotal();
+            }
+        } finally {
+            view.tampilkanKeranjang(keranjang.isEmpty() ? null : buatDraftPesanan(null));
+        }
+    }
+
+    private Pengguna ambilPenggunaAktifValid() {
+        Pengguna kasir = LoginController.getPenggunaAktif();
+        if (kasir == null || kasir.getIdPengguna() <= 0) {
+            throw new IllegalArgumentException(
+                    "Pengguna kasir aktif tidak valid (id_pengguna harus lebih dari 0). "
+                    + "Pastikan LoginController sudah mengambil akun asli dari tabel pengguna.");
+        }
+        return kasir;
+    }
+
+    private Pesanan buatDraftPesanan(Pengguna kasir) {
+        Pesanan draft = new Pesanan();
+        if (kasir != null) {
+            draft.setPengguna(kasir);
+        }
+        draft.setTanggal(LocalDateTime.now());
+        draft.setStatus(StatusPesanan.DISIMPAN);
+        draft.setDaftarDetail(new ArrayList<>(keranjang));
+        draft.hitungTotal();
+        return draft;
     }
 
     public void resetKeranjang() {
         keranjang.clear();
-    }
-
-    public List<DetailPesanan> getKeranjang() {
-        return List.copyOf(keranjang);
+        view.tampilkanKeranjang(null);
+        view.getSpnJumlah().setValue(1);
     }
 
     public double hitungTotal() {
@@ -98,259 +373,7 @@ public class TransaksiController {
         return total;
     }
 
-    public double hitungKembalian(double bayar) {
-        return bayar - hitungTotal();
-    }
-
-    /**
-     * Menyimpan keranjang sebagai pesanan berstatus DISIMPAN, memvalidasi harga dan stok
-     * terbaru dari DB, lalu mengurangi stok setelah INSERT header+detail berhasil.
-     * Jika pembaruan stok gagal di tengah jalan, stok yang sudah berubah dipulihkan
-     * dan pesanan yang baru tersimpan dihapus kembali (detail ikut terhapus via CASCADE).
-     */
-    public Pesanan simpanPesanan(Pengguna kasir) {
-        if (kasir == null || kasir.getIdPengguna() <= 0) {
-            throw new IllegalArgumentException(
-                    "Pengguna kasir aktif tidak valid (id_pengguna harus lebih dari 0).");
-        }
-        if (keranjang.isEmpty()) {
-            throw new IllegalArgumentException("Keranjang pesanan masih kosong.");
-        }
-
-        Map<Integer, Menu> menuDbMap = new HashMap<>();
-        Map<Integer, Integer> qtyPerMenu = new HashMap<>();
-        List<DetailPesanan> detailSiapSimpan = new ArrayList<>();
-        double totalBayar = 0.0;
-
-        for (DetailPesanan item : keranjang) {
-            if (item == null || item.getMenu() == null || item.getMenu().getIdMenu() <= 0) {
-                throw new IllegalArgumentException("Data menu pada keranjang tidak valid.");
-            }
-            if (item.getJumlah() <= 0) {
-                throw new IllegalArgumentException("Jumlah item harus lebih dari 0.");
-            }
-
-            int idMenu = item.getMenu().getIdMenu();
-            Menu menuDb = menuDbMap.computeIfAbsent(idMenu, id ->
-                    menuDao.cariBerdasarkanId(id).orElseThrow(() ->
-                            new IllegalArgumentException("Menu ID " + id + " tidak ditemukan di database.")));
-
-            if (!menuDb.isAktif()) {
-                throw new IllegalArgumentException("Menu sedang nonaktif: " + menuDb.getNamaMenu());
-            }
-
-            int akumulasi = qtyPerMenu.getOrDefault(idMenu, 0) + item.getJumlah();
-            if (akumulasi > menuDb.getStok()) {
-                throw new IllegalArgumentException(
-                        "Stok tidak mencukupi untuk " + menuDb.getNamaMenu()
-                        + " (tersisa: " + menuDb.getStok() + ").");
-            }
-            qtyPerMenu.put(idMenu, akumulasi);
-
-            DetailPesanan detail = new DetailPesanan(menuDb, item.getJumlah());
-            detailSiapSimpan.add(detail);
-            totalBayar += detail.hitungSubtotal();
-        }
-
-        Pesanan pesanan = new Pesanan();
-        pesanan.setPengguna(kasir);
-        pesanan.setTanggal(LocalDateTime.now());
-        pesanan.setStatus(StatusPesanan.DISIMPAN);
-        pesanan.setTotalBayar(totalBayar);
-        pesanan.setDaftarDetail(detailSiapSimpan);
-
-        Pesanan tersimpan = pesananDao.simpan(pesanan);
-
-        Map<Integer, Integer> stokAwalBerubah = new HashMap<>();
-        try {
-            for (Map.Entry<Integer, Integer> entry : qtyPerMenu.entrySet()) {
-                Menu menuDb = menuDbMap.get(entry.getKey());
-                int stokAwal = menuDb.getStok();
-                menuDb.setStok(stokAwal - entry.getValue());
-                if (!menuDao.ubah(menuDb)) {
-                    throw new DataAksesException("Gagal memperbarui stok menu: " + menuDb.getNamaMenu());
-                }
-                stokAwalBerubah.put(entry.getKey(), stokAwal);
-            }
-        } catch (DataAksesException ex) {
-            for (Map.Entry<Integer, Integer> entry : stokAwalBerubah.entrySet()) {
-                Menu menuDb = menuDbMap.get(entry.getKey());
-                menuDb.setStok(entry.getValue());
-                try {
-                    menuDao.ubah(menuDb);
-                } catch (DataAksesException ignored) {
-                }
-            }
-            try {
-                pesananDao.hapus(tersimpan.getIdPesanan());
-            } catch (DataAksesException ignored) {
-            }
-            throw ex;
-        }
-
-        resetKeranjang();
-        return tersimpan;
-    }
-
-    /**
-     * Memproses pembayaran TUNAI untuk pesanan berstatus DISIMPAN lalu mengubah status ke LUNAS.
-     */
-    public Pembayaran bayarPesanan(Pesanan pesanan, double nominalDiterima) {
-        if (pesanan == null || pesanan.getIdPesanan() <= 0) {
-            throw new IllegalArgumentException("Pesanan belum tersimpan di database.");
-        }
-        if (!Double.isFinite(nominalDiterima) || nominalDiterima <= 0) {
-            throw new IllegalArgumentException("Nominal diterima harus lebih dari 0.");
-        }
-
-        Pesanan pesananDb = pesananDao.cariBerdasarkanId(pesanan.getIdPesanan())
-                .orElseThrow(() -> new IllegalArgumentException("Pesanan tidak ditemukan di database."));
-
-        if (pesananDb.getStatus() == StatusPesanan.LUNAS) {
-            throw new IllegalArgumentException("Pesanan #" + pesananDb.getIdPesanan() + " sudah lunas.");
-        }
-        if (pesananDb.getStatus() == StatusPesanan.DIBATALKAN) {
-            throw new IllegalArgumentException("Pesanan yang dibatalkan tidak dapat dibayar.");
-        }
-        if (pembayaranDao.cariBerdasarkanPesananId(pesananDb.getIdPesanan()).isPresent()) {
-            throw new IllegalArgumentException("Pesanan #" + pesananDb.getIdPesanan() + " sudah memiliki pembayaran.");
-        }
-        if (nominalDiterima < pesananDb.getTotalBayar()) {
-            throw new IllegalArgumentException("Nominal diterima kurang dari total bayar.");
-        }
-        if (pesananDb.getPengguna() == null || pesananDb.getPengguna().getIdPengguna() <= 0) {
-            throw new IllegalArgumentException("ID pengguna pada pesanan tidak valid.");
-        }
-        if (pesananDb.getTanggal() == null) {
-            pesananDb.setTanggal(LocalDateTime.now());
-        }
-
-        double kembalian = Math.max(0.0, nominalDiterima - pesananDb.getTotalBayar());
-        Pembayaran pembayaran = new Pembayaran(
-                0,
-                pesananDb,
-                LocalDateTime.now(),
-                MetodePembayaran.TUNAI,
-                nominalDiterima,
-                kembalian
-        );
-
-        Pembayaran tersimpan = pembayaranDao.simpan(pembayaran);
-
-        pesananDb.setStatus(StatusPesanan.LUNAS);
-        if (!pesananDao.ubah(pesananDb)) {
-            throw new DataAksesException(
-                    "Pembayaran tersimpan, tetapi gagal memperbarui status pesanan #"
-                    + pesananDb.getIdPesanan() + " menjadi LUNAS.");
-        }
-        return tersimpan;
-    }
-
-    /**
-     * Pembayaran langsung keranjang memakai pengguna aktif: menyimpan pesanan,
-     * mencatat pembayaran TUNAI, mengubah status ke LUNAS, dan mengurangi stok.
-     */
-    public boolean bayar(double uangBayar) {
-        Pengguna kasir = LoginController.getPenggunaAktif();
-        if (keranjang.isEmpty() || !Double.isFinite(uangBayar)
-                || kasir == null || kasir.getIdPengguna() <= 0) {
-            return false;
-        }
-
-        Map<Integer, Menu> menuDbMap = new HashMap<>();
-        Map<Integer, Integer> qtyPerMenu = new HashMap<>();
-        double totalTerbaru = 0.0;
-
-        for (DetailPesanan d : keranjang) {
-            if (d == null || d.getMenu() == null || d.getMenu().getIdMenu() <= 0 || d.getJumlah() <= 0) {
-                return false;
-            }
-            int idMenu = d.getMenu().getIdMenu();
-            Menu menuDb = menuDbMap.get(idMenu);
-            if (menuDb == null) {
-                Optional<Menu> opt = menuDao.cariBerdasarkanId(idMenu);
-                if (opt.isEmpty() || !opt.get().isAktif()) {
-                    return false;
-                }
-                menuDb = opt.get();
-                menuDbMap.put(idMenu, menuDb);
-            }
-            int akumulasi = qtyPerMenu.getOrDefault(idMenu, 0) + d.getJumlah();
-            if (akumulasi > menuDb.getStok()) {
-                return false;
-            }
-            qtyPerMenu.put(idMenu, akumulasi);
-            totalTerbaru += menuDb.getHarga() * d.getJumlah();
-        }
-        if (uangBayar < totalTerbaru) {
-            return false;
-        }
-
-        Pesanan tersimpan = simpanPesanan(kasir);
-        bayarPesanan(tersimpan, uangBayar);
-        return true;
-    }
-
-    public List<Pesanan> ambilSemuaPesanan() {
-        return pesananDao.cariSemua();
-    }
-
-    public Optional<Pesanan> cariPesananById(int idPesanan) {
-        if (idPesanan <= 0) {
-            return Optional.empty();
-        }
-        return pesananDao.cariBerdasarkanId(idPesanan);
-    }
-
-    /**
-     * Membatalkan pesanan DISIMPAN dan memulihkan stok menu dengan memuat ulang objek
-     * Menu utuh dari MenuDao (karena PesananDaoJdbc tidak mengisi field kategori pada Menu).
-     */
-    public boolean batalkanPesanan(int idPesanan) {
-        if (idPesanan <= 0) {
-            return false;
-        }
-        Optional<Pesanan> opt = pesananDao.cariBerdasarkanId(idPesanan);
-        if (opt.isEmpty()) {
-            return false;
-        }
-        Pesanan pesanan = opt.get();
-        if (pesanan.getStatus() == StatusPesanan.LUNAS) {
-            throw new IllegalArgumentException("Pesanan yang sudah LUNAS tidak dapat dibatalkan.");
-        }
-        if (pesanan.getStatus() == StatusPesanan.DIBATALKAN) {
-            throw new IllegalArgumentException("Pesanan sudah berstatus DIBATALKAN.");
-        }
-        if (pembayaranDao.cariBerdasarkanPesananId(idPesanan).isPresent()) {
-            throw new IllegalArgumentException("Pesanan yang sudah memiliki pembayaran tidak dapat dibatalkan.");
-        }
-        if (pesanan.getPengguna() == null || pesanan.getPengguna().getIdPengguna() <= 0) {
-            throw new IllegalArgumentException("ID pengguna pada pesanan tidak valid.");
-        }
-        if (pesanan.getTanggal() == null) {
-            pesanan.setTanggal(LocalDateTime.now());
-        }
-
-        pesanan.setStatus(StatusPesanan.DIBATALKAN);
-        if (!pesananDao.ubah(pesanan)) {
-            return false;
-        }
-
-        if (pesanan.getDaftarDetail() != null) {
-            Map<Integer, Integer> kembaliPerMenu = new HashMap<>();
-            for (DetailPesanan d : pesanan.getDaftarDetail()) {
-                if (d != null && d.getMenu() != null && d.getMenu().getIdMenu() > 0 && d.getJumlah() > 0) {
-                    int idMenu = d.getMenu().getIdMenu();
-                    kembaliPerMenu.put(idMenu, kembaliPerMenu.getOrDefault(idMenu, 0) + d.getJumlah());
-                }
-            }
-            for (Map.Entry<Integer, Integer> entry : kembaliPerMenu.entrySet()) {
-                menuDao.cariBerdasarkanId(entry.getKey()).ifPresent(menuDb -> {
-                    menuDb.setStok(menuDb.getStok() + entry.getValue());
-                    menuDao.ubah(menuDb);
-                });
-            }
-        }
-        return true;
+    private String formatRupiah(double nilai) {
+        return String.format(LOCALE_ID, "Rp %,.0f", nilai);
     }
 }

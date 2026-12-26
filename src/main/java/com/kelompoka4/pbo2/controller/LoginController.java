@@ -7,11 +7,17 @@ package com.kelompoka4.pbo2.controller;
 import com.kelompoka4.pbo2.dao.KategoriDao;
 import com.kelompoka4.pbo2.dao.LaporanDao;
 import com.kelompoka4.pbo2.dao.MenuDao;
+import com.kelompoka4.pbo2.dao.PembayaranDao;
+import com.kelompoka4.pbo2.dao.PesananDao;
 import com.kelompoka4.pbo2.dao.jdbc.KategoriDaoJdbc;
 import com.kelompoka4.pbo2.dao.jdbc.LaporanDaoJdbc;
 import com.kelompoka4.pbo2.dao.jdbc.MenuDaoJdbc;
+import com.kelompoka4.pbo2.dao.jdbc.PembayaranDaoJdbc;
+import com.kelompoka4.pbo2.dao.jdbc.PesananDaoJdbc;
 import com.kelompoka4.pbo2.model.Pengguna;
 import com.kelompoka4.pbo2.model.Role;
+import com.kelompoka4.pbo2.service.PembayaranService;
+import com.kelompoka4.pbo2.service.PesananService;
 import com.kelompoka4.pbo2.view.LoginFrame;
 import com.kelompoka4.pbo2.view.MainFrame;
 import java.nio.charset.StandardCharsets;
@@ -70,13 +76,25 @@ public class LoginController {
 
         KategoriDao kategoriDao = new KategoriDaoJdbc();
         MenuDao menuDao = new MenuDaoJdbc();
+        PesananDao pesananDao = new PesananDaoJdbc();
+        PembayaranDao pembayaranDao = new PembayaranDaoJdbc();
         LaporanDao laporanDao = new LaporanDaoJdbc();
+
+        PesananService pesananService = new PesananService(pesananDao, menuDao);
+        PembayaranService pembayaranService = new PembayaranService(pembayaranDao, pesananDao);
 
         MainFrame mainFrame = new MainFrame();
         KategoriController kategoriController =
                 new KategoriController(mainFrame.getKategoriPanel(), kategoriDao);
         MenuController menuController =
                 new MenuController(mainFrame.getMenuPanel(), menuDao, kategoriDao);
+        TransaksiController transaksiController =
+                new TransaksiController(
+                        mainFrame.getTransaksiPanel(),
+                        menuDao,
+                        pesananService,
+                        pembayaranService
+                );
         LaporanController laporanController =
                 new LaporanController(mainFrame.getLaporanPanel(), laporanDao);
         new PenggunaController(mainFrame.getPenggunaPanel());
@@ -88,6 +106,7 @@ public class LoginController {
             menuController.muatKategoriCombo();
             menuController.muatData();
         });
+        mainFrame.setOnTransaksiOpened(transaksiController::muatDaftarMenu);
         mainFrame.setOnLaporanOpened(laporanController::tampilkanLaporan);
 
         mainFrame.setInfoPengguna(namaUserAktif, roleAktif);
