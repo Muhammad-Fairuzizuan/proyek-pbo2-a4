@@ -24,6 +24,8 @@ public class MainFrame extends javax.swing.JFrame {
     private final LaporanPanel laporanPanel = new LaporanPanel();
     private Runnable onKategoriOpened;
     private Runnable onMenuOpened;
+    private Runnable onTransaksiOpened;
+    private Runnable onLaporanOpened;
 
     public MainFrame() {
         initComponents();
@@ -55,6 +57,10 @@ public class MainFrame extends javax.swing.JFrame {
             onKategoriOpened.run();
         } else if (panel == menuPanel && onMenuOpened != null) {
             onMenuOpened.run();
+        } else if (panel == transaksiPanel && onTransaksiOpened != null) {
+            onTransaksiOpened.run();
+        } else if (panel == laporanPanel && onLaporanOpened != null) {
+            onLaporanOpened.run();
         }
     }
 
@@ -64,6 +70,14 @@ public class MainFrame extends javax.swing.JFrame {
 
     public void setOnMenuOpened(Runnable onMenuOpened) {
         this.onMenuOpened = onMenuOpened;
+    }
+
+    public void setOnTransaksiOpened(Runnable onTransaksiOpened) {
+        this.onTransaksiOpened = onTransaksiOpened;
+    }
+
+    public void setOnLaporanOpened(Runnable onLaporanOpened) {
+        this.onLaporanOpened = onLaporanOpened;
     }
 
     /**

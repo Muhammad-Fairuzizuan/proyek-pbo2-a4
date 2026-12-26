@@ -70,6 +70,14 @@ public class PembayaranDialog extends javax.swing.JDialog {
         JOptionPane.showMessageDialog(this, pesan, "Pembayaran", JOptionPane.INFORMATION_MESSAGE);
     }
 
+    public void tampilkanError(String pesan) {
+        JOptionPane.showMessageDialog(this, pesan, "Validasi Pembayaran", JOptionPane.ERROR_MESSAGE);
+    }
+
+    public double getTotalBayar() {
+        return totalBayar;
+    }
+
     public JComboBox<String> getCmbMetode() {
         return cmbMetode;
     }

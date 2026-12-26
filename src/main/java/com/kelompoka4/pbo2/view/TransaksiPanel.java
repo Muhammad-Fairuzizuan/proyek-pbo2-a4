@@ -72,6 +72,30 @@ public class TransaksiPanel extends javax.swing.JPanel {
         JOptionPane.showMessageDialog(this, pesan, "Transaksi Kasir", JOptionPane.INFORMATION_MESSAGE);
     }
 
+    public void tampilkanError(String pesan) {
+        JOptionPane.showMessageDialog(this, pesan, "Validasi Transaksi", JOptionPane.ERROR_MESSAGE);
+    }
+
+    public int getSelectedMenuId() {
+        int baris = tblMenu.getSelectedRow();
+        if (baris < 0) {
+            return -1;
+        }
+        Object nilai = tblMenu.getValueAt(baris, 0);
+        if (nilai instanceof Number) {
+            return ((Number) nilai).intValue();
+        }
+        try {
+            return Integer.parseInt(String.valueOf(nilai));
+        } catch (NumberFormatException ex) {
+            return -1;
+        }
+    }
+
+    public int getSelectedKeranjangRow() {
+        return tblKeranjang.getSelectedRow();
+    }
+
     public DefaultTableModel getMenuTableModel() {
         return (DefaultTableModel) tblMenu.getModel();
     }

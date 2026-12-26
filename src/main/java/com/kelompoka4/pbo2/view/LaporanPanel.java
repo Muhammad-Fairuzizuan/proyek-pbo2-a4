@@ -3,13 +3,15 @@ package com.kelompoka4.pbo2.view;
 import java.awt.Color;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JOptionPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
 
 /**
- * Panel laporan penjualan harian/bulanan dan laporan keuangan (pemasukan & pengeluaran).
+ * Panel laporan daftar transaksi (JOIN) dan ringkasan penjualan per menu (GROUP BY)
+ * dilengkapi penyaring tanggal, status, dan ekspor CSV.
  */
 public class LaporanPanel extends javax.swing.JPanel {
 
@@ -28,12 +30,24 @@ public class LaporanPanel extends javax.swing.JPanel {
         lblNilaiLaba.setText(String.format("Rp %,.0f", laba));
     }
 
+    public void tampilkanPesan(String pesan) {
+        JOptionPane.showMessageDialog(this, pesan, "Laporan", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    public void tampilkanError(String pesan) {
+        JOptionPane.showMessageDialog(this, pesan, "Kesalahan Laporan", JOptionPane.ERROR_MESSAGE);
+    }
+
     public DefaultTableModel getTableModel() {
         return (DefaultTableModel) tblLaporan.getModel();
     }
 
     public JComboBox<String> getCmbJenisLaporan() {
         return cmbJenisLaporan;
+    }
+
+    public JComboBox<String> getCmbStatus() {
+        return cmbStatus;
     }
 
     public JTextField getTxtTanggalMulai() {
@@ -46,6 +60,10 @@ public class LaporanPanel extends javax.swing.JPanel {
 
     public JButton getBtnTampilkan() {
         return btnTampilkan;
+    }
+
+    public JButton getBtnEksporCsv() {
+        return btnEksporCsv;
     }
 
     public JTable getTblLaporan() {
@@ -68,6 +86,9 @@ public class LaporanPanel extends javax.swing.JPanel {
         fieldJenisPanel = new javax.swing.JPanel();
         lblJenis = new javax.swing.JLabel();
         cmbJenisLaporan = new javax.swing.JComboBox<>();
+        fieldStatusPanel = new javax.swing.JPanel();
+        lblStatus = new javax.swing.JLabel();
+        cmbStatus = new javax.swing.JComboBox<>();
         fieldDariPanel = new javax.swing.JPanel();
         lblDari = new javax.swing.JLabel();
         txtTanggalMulai = new javax.swing.JTextField();
@@ -76,6 +97,7 @@ public class LaporanPanel extends javax.swing.JPanel {
         txtTanggalAkhir = new javax.swing.JTextField();
         filterActionPanel = new javax.swing.JPanel();
         btnTampilkan = new javax.swing.JButton();
+        btnEksporCsv = new javax.swing.JButton();
         summaryPanel = new javax.swing.JPanel();
         lblPemasukan = new javax.swing.JLabel();
         lblPengeluaran = new javax.swing.JLabel();
@@ -98,22 +120,33 @@ public class LaporanPanel extends javax.swing.JPanel {
         filterPanel.setLayout(new java.awt.BorderLayout(0, 10));
 
         filterFieldsPanel.setBorder(javax.swing.BorderFactory.createEmptyBorder(8, 12, 0, 12));
-        filterFieldsPanel.setLayout(new java.awt.GridLayout(1, 3, 12, 8));
+        filterFieldsPanel.setLayout(new java.awt.GridLayout(2, 2, 12, 8));
 
         fieldJenisPanel.setLayout(new java.awt.BorderLayout(0, 4));
 
         lblJenis.setText("Jenis Laporan");
         fieldJenisPanel.add(lblJenis, java.awt.BorderLayout.NORTH);
 
-        cmbJenisLaporan.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Penjualan Harian", "Penjualan Bulanan", "Keuangan (Pemasukan & Pengeluaran)" }));
-        cmbJenisLaporan.setPreferredSize(new java.awt.Dimension(130, 32));
+        cmbJenisLaporan.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Daftar Transaksi (JOIN)", "Ringkasan Penjualan per Menu (GROUP BY)" }));
+        cmbJenisLaporan.setPreferredSize(new java.awt.Dimension(160, 32));
         fieldJenisPanel.add(cmbJenisLaporan, java.awt.BorderLayout.CENTER);
 
         filterFieldsPanel.add(fieldJenisPanel);
 
+        fieldStatusPanel.setLayout(new java.awt.BorderLayout(0, 4));
+
+        lblStatus.setText("Status Transaksi");
+        fieldStatusPanel.add(lblStatus, java.awt.BorderLayout.NORTH);
+
+        cmbStatus.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "SEMUA", "LUNAS", "DISIMPAN", "DIBATALKAN" }));
+        cmbStatus.setPreferredSize(new java.awt.Dimension(130, 32));
+        fieldStatusPanel.add(cmbStatus, java.awt.BorderLayout.CENTER);
+
+        filterFieldsPanel.add(fieldStatusPanel);
+
         fieldDariPanel.setLayout(new java.awt.BorderLayout(0, 4));
 
-        lblDari.setText("Dari Tanggal");
+        lblDari.setText("Dari Tanggal (YYYY-MM-DD)");
         fieldDariPanel.add(lblDari, java.awt.BorderLayout.NORTH);
 
         txtTanggalMulai.setPreferredSize(new java.awt.Dimension(100, 32));
@@ -123,7 +156,7 @@ public class LaporanPanel extends javax.swing.JPanel {
 
         fieldSampaiPanel.setLayout(new java.awt.BorderLayout(0, 4));
 
-        lblSampai.setText("Sampai Tanggal");
+        lblSampai.setText("Sampai Tanggal (YYYY-MM-DD)");
         fieldSampaiPanel.add(lblSampai, java.awt.BorderLayout.NORTH);
 
         txtTanggalAkhir.setPreferredSize(new java.awt.Dimension(100, 32));
@@ -133,13 +166,17 @@ public class LaporanPanel extends javax.swing.JPanel {
 
         filterPanel.add(filterFieldsPanel, java.awt.BorderLayout.NORTH);
 
-        filterActionPanel.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 12, 0, 12));
-        filterActionPanel.setLayout(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 0, 0));
+        filterActionPanel.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 4, 0, 12));
+        filterActionPanel.setLayout(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 8, 0));
 
         btnTampilkan.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
         btnTampilkan.setText("Tampilkan Laporan");
         btnTampilkan.setPreferredSize(new java.awt.Dimension(150, 32));
         filterActionPanel.add(btnTampilkan);
+
+        btnEksporCsv.setText("Ekspor CSV");
+        btnEksporCsv.setPreferredSize(new java.awt.Dimension(120, 32));
+        filterActionPanel.add(btnEksporCsv);
 
         filterPanel.add(filterActionPanel, java.awt.BorderLayout.CENTER);
 
@@ -179,11 +216,11 @@ public class LaporanPanel extends javax.swing.JPanel {
 
             },
             new String [] {
-                "Tanggal", "Jenis", "Keterangan", "Nominal"
+                "ID", "Tanggal", "Kasir", "Status", "Metode", "Total Bayar", "Diterima", "Kembalian"
             }
         ) {
             boolean[] canEdit = new boolean [] {
-                false, false, false, false
+                false, false, false, false, false, false, false, false
             };
 
             public boolean isCellEditable(int rowIndex, int columnIndex) {
@@ -196,11 +233,14 @@ public class LaporanPanel extends javax.swing.JPanel {
     }// </editor-fold>//GEN-END:initComponents
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
+    private javax.swing.JButton btnEksporCsv;
     private javax.swing.JButton btnTampilkan;
     private javax.swing.JComboBox<String> cmbJenisLaporan;
+    private javax.swing.JComboBox<String> cmbStatus;
     private javax.swing.JPanel fieldDariPanel;
     private javax.swing.JPanel fieldJenisPanel;
     private javax.swing.JPanel fieldSampaiPanel;
+    private javax.swing.JPanel fieldStatusPanel;
     private javax.swing.JPanel filterActionPanel;
     private javax.swing.JPanel filterFieldsPanel;
     private javax.swing.JPanel filterPanel;
@@ -214,6 +254,7 @@ public class LaporanPanel extends javax.swing.JPanel {
     private javax.swing.JLabel lblPemasukan;
     private javax.swing.JLabel lblPengeluaran;
     private javax.swing.JLabel lblSampai;
+    private javax.swing.JLabel lblStatus;
     private javax.swing.JScrollPane scrollPane;
     private javax.swing.JPanel summaryPanel;
     private javax.swing.JTable tblLaporan;
