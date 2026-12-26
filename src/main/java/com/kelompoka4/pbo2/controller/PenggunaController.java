@@ -5,6 +5,7 @@
 package com.kelompoka4.pbo2.controller;
 
 import com.kelompoka4.pbo2.dao.DataAksesException;
+import com.kelompoka4.pbo2.model.Pengguna;
 import com.kelompoka4.pbo2.model.Role;
 import java.util.Collections;
 import java.util.List;
@@ -17,6 +18,9 @@ import javax.swing.JPanel;
  */
 public class PenggunaController {
 
+    private static final int MAX_NAMA_LENGKAP = 100;
+    private static final int MAX_USERNAME = 50;
+
     private final JPanel view;
 
     public PenggunaController() {
@@ -25,35 +29,39 @@ public class PenggunaController {
 
     public PenggunaController(JPanel view) {
         this.view = view;
-        initListeners();
-        muatData();
+        if (this.view != null) {
+            initListeners();
+            muatData();
+        }
     }
 
     private void initListeners() {
-        // TODO: pasang ActionListener pada komponen PenggunaPanel bila sudah dihubungkan
+        // TODO: pasang ActionListener pada komponen view bila sudah tersedia
     }
 
     public void muatData() {
         try {
             cariSemua();
-            // TODO: isi tabel PenggunaPanel saat PenggunaDao tersedia
+            // TODO: isi tabel pada view saat PenggunaDao tersedia
         } catch (DataAksesException ex) {
-            tampilkanError(ex.getMessage());
+            tampilkanDataAksesError(ex);
         }
     }
 
-    public List<Object> cariSemua() {
+    public List<Pengguna> cariSemua() {
+        // TODO: delegasikan ke penggunaDao.cariSemua() saat PenggunaDao tersedia
         return Collections.emptyList();
     }
 
-    public Optional<Object> cariBerdasarkanId(int idPengguna) {
+    public Optional<Pengguna> cariBerdasarkanId(int idPengguna) {
         if (idPengguna <= 0) {
             return Optional.empty();
         }
+        // TODO: delegasikan ke penggunaDao.cariBerdasarkanId(idPengguna)
         return Optional.empty();
     }
 
-    public boolean simpan(String namaLengkap, String username, String password, Role role, boolean aktif) {
+    public boolean simpan(String namaLengkap, String username, String password, Role role) {
         if (namaLengkap == null || namaLengkap.isBlank()
                 || username == null || username.isBlank()
                 || password == null || password.isBlank()
@@ -61,17 +69,21 @@ public class PenggunaController {
             tampilkanError("Nama lengkap, username, password, dan role wajib diisi.");
             return false;
         }
-        try {
-            tampilkanPesan("Data pengguna berhasil disimpan.");
-            muatData();
-            return true;
-        } catch (DataAksesException ex) {
-            tampilkanError(ex.getMessage());
+        if (namaLengkap.trim().length() > MAX_NAMA_LENGKAP) {
+            tampilkanError("Nama lengkap maksimal " + MAX_NAMA_LENGKAP + " karakter.");
             return false;
         }
+        if (username.trim().length() > MAX_USERNAME) {
+            tampilkanError("Username maksimal " + MAX_USERNAME + " karakter.");
+            return false;
+        }
+        // TODO: hash password dengan LoginController.hashPassword(password),
+        // cek duplikat username, lalu simpan via penggunaDao.simpan(...)
+        tampilkanError("PenggunaDao belum tersedia dari tim DAO, data belum disimpan ke database.");
+        return false;
     }
 
-    public boolean ubah(int idPengguna, String namaLengkap, String username, String passwordOpsional, Role role, boolean aktif) {
+    public boolean ubah(int idPengguna, String namaLengkap, String username, String passwordOpsional, Role role) {
         if (idPengguna <= 0
                 || namaLengkap == null || namaLengkap.isBlank()
                 || username == null || username.isBlank()
@@ -79,14 +91,18 @@ public class PenggunaController {
             tampilkanError("Pilih data pengguna dan pastikan field wajib terisi.");
             return false;
         }
-        try {
-            tampilkanPesan("Data pengguna berhasil diubah.");
-            muatData();
-            return true;
-        } catch (DataAksesException ex) {
-            tampilkanError(ex.getMessage());
+        if (namaLengkap.trim().length() > MAX_NAMA_LENGKAP) {
+            tampilkanError("Nama lengkap maksimal " + MAX_NAMA_LENGKAP + " karakter.");
             return false;
         }
+        if (username.trim().length() > MAX_USERNAME) {
+            tampilkanError("Username maksimal " + MAX_USERNAME + " karakter.");
+            return false;
+        }
+        // TODO: jika passwordOpsional tidak kosong, hash ulang dengan LoginController.hashPassword(...);
+        // jika kosong, pertahankan hash lama lalu panggil penggunaDao.ubah(...)
+        tampilkanError("PenggunaDao belum tersedia dari tim DAO, data belum diubah di database.");
+        return false;
     }
 
     public boolean hapus(int idPengguna) {
@@ -94,20 +110,24 @@ public class PenggunaController {
             tampilkanError("Pilih data pengguna yang ingin dihapus.");
             return false;
         }
-        try {
-            tampilkanPesan("Data pengguna berhasil dihapus.");
-            muatData();
-            return true;
-        } catch (DataAksesException ex) {
-            tampilkanError(ex.getMessage());
+        Pengguna aktif = LoginController.getPenggunaAktif();
+        if (aktif != null && aktif.getIdPengguna() == idPengguna) {
+            tampilkanError("Pengguna yang sedang login tidak dapat dihapus.");
             return false;
         }
+        // TODO: delegasikan ke penggunaDao.hapus(idPengguna)
+        tampilkanError("PenggunaDao belum tersedia dari tim DAO, data belum dihapus dari database.");
+        return false;
     }
 
-    private void tampilkanPesan(String pesan) {
-        if (view != null) {
-            JOptionPane.showMessageDialog(view, pesan, "Data Pengguna", JOptionPane.INFORMATION_MESSAGE);
+    private void tampilkanDataAksesError(DataAksesException ex) {
+        String pesan = ex.getMessage();
+        if (ex.getCause() != null
+                && ex.getCause().getMessage() != null
+                && (pesan == null || !pesan.contains(ex.getCause().getMessage()))) {
+            pesan = (pesan == null ? "" : pesan) + "\n\nDetail: " + ex.getCause().getMessage();
         }
+        tampilkanError(pesan);
     }
 
     private void tampilkanError(String pesan) {

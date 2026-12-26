@@ -9,20 +9,26 @@ import com.kelompoka4.pbo2.dao.KategoriDao;
 import com.kelompoka4.pbo2.dao.MenuDao;
 import com.kelompoka4.pbo2.dao.jdbc.KategoriDaoJdbc;
 import com.kelompoka4.pbo2.dao.jdbc.MenuDaoJdbc;
-import com.kelompoka4.pbo2.model.Menu;
 import com.kelompoka4.pbo2.model.Kategori;
+import com.kelompoka4.pbo2.model.Menu;
 import com.kelompoka4.pbo2.view.MenuPanel;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.JOptionPane;
 import javax.swing.table.DefaultTableModel;
 
 /**
- *
  * @author Akmall
+ * Controller pengelolaan data menu.
  */
 public class MenuController {
+
+    private static final int MAX_NAMA_MENU = 100;
+    private static final double MAX_HARGA = 9_999_999_999.99;
+    private static final Locale LOCALE_ID = Locale.forLanguageTag("id-ID");
+
     private final MenuDao menuDao;
     private final KategoriDao kategoriDao;
     private final MenuPanel view;
@@ -55,9 +61,18 @@ public class MenuController {
         } catch (IllegalArgumentException ex) {
             view.tampilkanError(ex.getMessage());
         } catch (DataAksesException ex) {
-            String detail = ex.getCause() == null ? "" : "\n\nDetail: " + ex.getCause().getMessage();
-            view.tampilkanError(ex.getMessage() + detail);
+            view.tampilkanError(formatPesanError(ex));
         }
+    }
+
+    private String formatPesanError(DataAksesException ex) {
+        String pesan = ex.getMessage();
+        if (ex.getCause() != null
+                && ex.getCause().getMessage() != null
+                && (pesan == null || !pesan.contains(ex.getCause().getMessage()))) {
+            return (pesan == null ? "" : pesan) + "\n\nDetail: " + ex.getCause().getMessage();
+        }
+        return pesan;
     }
 
     public void muatKategoriCombo() {
@@ -112,7 +127,7 @@ public class MenuController {
                 m.getIdMenu(),
                 m.getNamaMenu(),
                 namaKat,
-                String.format("Rp %,.0f", m.getHarga()),
+                String.format(LOCALE_ID, "Rp %,.0f", m.getHarga()),
                 m.getStok(),
                 statusText
             });
@@ -138,27 +153,50 @@ public class MenuController {
         return excludeId == null || existing.get().getIdMenu() != excludeId;
     }
 
+    private double parseDanValidasiHarga() {
+        double harga;
+        try {
+            harga = Double.parseDouble(view.getTxtHarga().getText().trim());
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException("Format harga atau stok harus berupa angka.");
+        }
+        if (!Double.isFinite(harga) || harga < 0) {
+            throw new IllegalArgumentException("Harga dan stok tidak boleh negatif.");
+        }
+        if (harga > MAX_HARGA) {
+            throw new IllegalArgumentException("Harga melebihi batas maksimum kolom database.");
+        }
+        return harga;
+    }
+
+    private int parseDanValidasiStok() {
+        int stok;
+        try {
+            stok = Integer.parseInt(view.getTxtStok().getText().trim());
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException("Format harga atau stok harus berupa angka.");
+        }
+        if (stok < 0) {
+            throw new IllegalArgumentException("Harga dan stok tidak boleh negatif.");
+        }
+        return stok;
+    }
+
     public void tambahMenu() {
         jalankan(() -> {
             String nama = view.getTxtNamaMenu().getText().trim();
             Kategori kat = ambilKategoriTerpilih();
-            if (nama.isEmpty() || kat == null) {
+            if (nama.isEmpty() || kat == null || kat.getIdKategori() <= 0) {
                 throw new IllegalArgumentException("Nama menu dan kategori wajib diisi.");
+            }
+            if (nama.length() > MAX_NAMA_MENU) {
+                throw new IllegalArgumentException("Nama menu maksimal " + MAX_NAMA_MENU + " karakter.");
             }
             if (isDuplikatNamaMenu(nama, null)) {
                 throw new IllegalArgumentException("Nama menu sudah terdaftar.");
             }
-            double harga;
-            int stok;
-            try {
-                harga = Double.parseDouble(view.getTxtHarga().getText().trim());
-                stok = Integer.parseInt(view.getTxtStok().getText().trim());
-            } catch (NumberFormatException ex) {
-                throw new IllegalArgumentException("Format harga atau stok harus berupa angka.");
-            }
-            if (harga < 0 || stok < 0) {
-                throw new IllegalArgumentException("Harga dan stok tidak boleh negatif.");
-            }
+            double harga = parseDanValidasiHarga();
+            int stok = parseDanValidasiStok();
 
             Menu baru = new Menu();
             baru.setNamaMenu(nama);
@@ -182,23 +220,17 @@ public class MenuController {
             }
             String nama = view.getTxtNamaMenu().getText().trim();
             Kategori kat = ambilKategoriTerpilih();
-            if (nama.isEmpty() || kat == null) {
+            if (nama.isEmpty() || kat == null || kat.getIdKategori() <= 0) {
                 throw new IllegalArgumentException("Nama menu dan kategori wajib diisi.");
+            }
+            if (nama.length() > MAX_NAMA_MENU) {
+                throw new IllegalArgumentException("Nama menu maksimal " + MAX_NAMA_MENU + " karakter.");
             }
             if (isDuplikatNamaMenu(nama, id)) {
                 throw new IllegalArgumentException("Nama menu sudah digunakan oleh menu lain.");
             }
-            double harga;
-            int stok;
-            try {
-                harga = Double.parseDouble(view.getTxtHarga().getText().trim());
-                stok = Integer.parseInt(view.getTxtStok().getText().trim());
-            } catch (NumberFormatException ex) {
-                throw new IllegalArgumentException("Format harga atau stok harus berupa angka.");
-            }
-            if (harga < 0 || stok < 0) {
-                throw new IllegalArgumentException("Harga dan stok tidak boleh negatif.");
-            }
+            double harga = parseDanValidasiHarga();
+            int stok = parseDanValidasiStok();
 
             Menu diubah = new Menu(id, kat, nama, harga, stok, view.getChkAktif().isSelected());
             if (menuDao.ubah(diubah)) {

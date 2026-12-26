@@ -11,6 +11,9 @@ import javax.swing.JOptionPane;
 import javax.swing.table.DefaultTableModel;
 
 public class KategoriController {
+
+    private static final int MAX_NAMA_KATEGORI = 50;
+
     private final KategoriDao kategoriDao;
     private final KategoriPanel view;
 
@@ -50,10 +53,19 @@ public class KategoriController {
             }
         } catch (DataAksesException ex) {
             if (view != null) {
-                String detail = ex.getCause() == null ? "" : "\n\nDetail: " + ex.getCause().getMessage();
-                view.tampilkanError(ex.getMessage() + detail);
+                view.tampilkanError(formatPesanError(ex));
             }
         }
+    }
+
+    private String formatPesanError(DataAksesException ex) {
+        String pesan = ex.getMessage();
+        if (ex.getCause() != null
+                && ex.getCause().getMessage() != null
+                && (pesan == null || !pesan.contains(ex.getCause().getMessage()))) {
+            return (pesan == null ? "" : pesan) + "\n\nDetail: " + ex.getCause().getMessage();
+        }
+        return pesan;
     }
 
     public void cariKategori() {
@@ -111,6 +123,9 @@ public class KategoriController {
             throw new IllegalArgumentException("Nama kategori tidak boleh kosong!");
         }
         String bersih = namaKategori.trim();
+        if (bersih.length() > MAX_NAMA_KATEGORI) {
+            throw new IllegalArgumentException("Nama kategori maksimal " + MAX_NAMA_KATEGORI + " karakter.");
+        }
         if (isDuplikatNama(bersih, null)) {
             throw new IllegalArgumentException("Nama kategori sudah terdaftar.");
         }
@@ -137,6 +152,9 @@ public class KategoriController {
             throw new IllegalArgumentException("Nama kategori tidak boleh kosong!");
         }
         String bersih = namaKategori.trim();
+        if (bersih.length() > MAX_NAMA_KATEGORI) {
+            throw new IllegalArgumentException("Nama kategori maksimal " + MAX_NAMA_KATEGORI + " karakter.");
+        }
         if (isDuplikatNama(bersih, idKategori)) {
             throw new IllegalArgumentException("Nama kategori sudah digunakan oleh data lain.");
         }

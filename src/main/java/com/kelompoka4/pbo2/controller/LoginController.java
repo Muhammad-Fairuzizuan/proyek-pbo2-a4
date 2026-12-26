@@ -5,24 +5,35 @@
 package com.kelompoka4.pbo2.controller;
 
 import com.kelompoka4.pbo2.dao.KategoriDao;
+import com.kelompoka4.pbo2.dao.LaporanDao;
 import com.kelompoka4.pbo2.dao.MenuDao;
 import com.kelompoka4.pbo2.dao.jdbc.KategoriDaoJdbc;
+import com.kelompoka4.pbo2.dao.jdbc.LaporanDaoJdbc;
 import com.kelompoka4.pbo2.dao.jdbc.MenuDaoJdbc;
+import com.kelompoka4.pbo2.model.Pengguna;
 import com.kelompoka4.pbo2.model.Role;
 import com.kelompoka4.pbo2.view.LoginFrame;
 import com.kelompoka4.pbo2.view.MainFrame;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Arrays;
+import java.util.Locale;
 
 /**
  *
  * @author Akmall
  */
 public class LoginController {
+
     private final LoginFrame loginFrame;
+    private static Pengguna penggunaAktif;
     private static String namaUserAktif;
     private static Role roleAktif;
 
     public LoginController(LoginFrame loginFrame) {
         this.loginFrame = loginFrame;
+        bersihkanSesi();
         initListeners();
     }
 
@@ -32,37 +43,87 @@ public class LoginController {
 
     public void prosesLogin() {
         String username = loginFrame.getTxtUsername().getText().trim();
-        String password = new String(loginFrame.getTxtPassword().getPassword());
+        char[] passwordChars = loginFrame.getTxtPassword().getPassword();
+        boolean passwordKosong = passwordChars.length == 0;
+        Arrays.fill(passwordChars, '\0');
 
-        if (username.isEmpty() || password.isEmpty()) {
+        if (username.isEmpty() || passwordKosong) {
             loginFrame.tampilkanError("Username dan password wajib diisi.");
             return;
         }
 
-        // TODO: ganti dengan autentikasi DAO pengguna bila model & DAO pengguna sudah dibuat
-        namaUserAktif = username;
-        roleAktif = Role.ADMIN;
+        // TODO: ganti dengan autentikasi PenggunaDao + verifikasiPassword(...)
+        // saat PenggunaDao & PenggunaDaoJdbc sudah dibuat oleh tim DAO.
+        Pengguna sementara = new Pengguna();
+        sementara.setIdPengguna(0);
+        sementara.setNamaLengkap(username);
+        sementara.setUsername(username);
+        sementara.setPassword("");
+        sementara.setRole(Role.ADMIN);
 
-        loginFrame.tampilkanPesan("Login berhasil sebagai " + namaUserAktif + " (" + roleAktif.name() + ").");
+        penggunaAktif = sementara;
+        namaUserAktif = sementara.getNamaLengkap();
+        roleAktif = sementara.getRole();
+
+        loginFrame.tampilkanPesan(
+                "Login berhasil sebagai " + namaUserAktif + " (" + roleAktif.name() + ").");
 
         KategoriDao kategoriDao = new KategoriDaoJdbc();
         MenuDao menuDao = new MenuDaoJdbc();
+        LaporanDao laporanDao = new LaporanDaoJdbc();
 
         MainFrame mainFrame = new MainFrame();
-        mainFrame.setInfoPengguna(namaUserAktif, roleAktif);
-        KategoriController kategoriController = new KategoriController(mainFrame.getKategoriPanel(), kategoriDao);
-        MenuController menuController = new MenuController(mainFrame.getMenuPanel(), menuDao, kategoriDao);
+        KategoriController kategoriController =
+                new KategoriController(mainFrame.getKategoriPanel(), kategoriDao);
+        MenuController menuController =
+                new MenuController(mainFrame.getMenuPanel(), menuDao, kategoriDao);
+        LaporanController laporanController =
+                new LaporanController(mainFrame.getLaporanPanel(), laporanDao);
+        new PenggunaController(mainFrame.getPenggunaPanel());
+        new PengeluaranController(mainFrame.getPengeluaranPanel(), laporanDao);
+
+        // Pasang semua hook SEBELUM setInfoPengguna(...) agar halaman awal langsung memuat data
         mainFrame.setOnKategoriOpened(kategoriController::muatData);
         mainFrame.setOnMenuOpened(() -> {
             menuController.muatKategoriCombo();
             menuController.muatData();
         });
-        new LaporanController(mainFrame.getLaporanPanel());
-        new PenggunaController(mainFrame.getPenggunaPanel());
-        new PengeluaranController(mainFrame.getPengeluaranPanel());
+        mainFrame.setOnLaporanOpened(laporanController::tampilkanLaporan);
+
+        mainFrame.setInfoPengguna(namaUserAktif, roleAktif);
         mainFrame.setLocationRelativeTo(null);
         mainFrame.setVisible(true);
         loginFrame.dispose();
+    }
+
+    public static String hashPassword(String plainPassword) {
+        if (plainPassword == null) {
+            throw new IllegalArgumentException("Password tidak boleh null.");
+        }
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] digest = md.digest(plainPassword.getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder(digest.length * 2);
+            for (byte b : digest) {
+                sb.append(String.format("%02x", b));
+            }
+            return sb.toString();
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("Algoritma SHA-256 tidak tersedia.", e);
+        }
+    }
+
+    public static boolean verifikasiPassword(String plainPassword, String storedHash) {
+        if (plainPassword == null || storedHash == null || storedHash.isBlank()) {
+            return false;
+        }
+        byte[] computed = hashPassword(plainPassword).getBytes(StandardCharsets.UTF_8);
+        byte[] expected = storedHash.trim().toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8);
+        return MessageDigest.isEqual(computed, expected);
+    }
+
+    public static Pengguna getPenggunaAktif() {
+        return penggunaAktif;
     }
 
     public static String getNamaUserAktif() {
@@ -71,5 +132,11 @@ public class LoginController {
 
     public static Role getRoleAktif() {
         return roleAktif;
+    }
+
+    public static void bersihkanSesi() {
+        penggunaAktif = null;
+        namaUserAktif = null;
+        roleAktif = null;
     }
 }
