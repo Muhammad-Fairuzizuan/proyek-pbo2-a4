@@ -5,10 +5,12 @@ import com.kelompoka4.pbo2.model.Menu;
 import com.kelompoka4.pbo2.model.Pesanan;
 import java.awt.Color;
 import java.util.List;
+import java.util.Locale;
 import javax.swing.JButton;
 import javax.swing.JOptionPane;
 import javax.swing.JSpinner;
 import javax.swing.JTable;
+import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
 
@@ -16,6 +18,8 @@ import javax.swing.table.DefaultTableModel;
  * Panel transaksi kasir untuk mencatat pesanan dan memproses pembayaran.
  */
 public class TransaksiPanel extends javax.swing.JPanel {
+
+    private static final Locale LOCALE_ID = Locale.forLanguageTag("id-ID");
 
     public TransaksiPanel() {
         initComponents();
@@ -25,6 +29,18 @@ public class TransaksiPanel extends javax.swing.JPanel {
         tblKeranjang.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         btnBayar.setBackground(new Color(93, 64, 55));
         btnBayar.setForeground(Color.WHITE);
+        aturStatusTombolKeranjang(false);
+    }
+
+    private static String formatRupiah(double nilai) {
+        return String.format(LOCALE_ID, "Rp %,.0f", nilai);
+    }
+
+    private void aturStatusTombolKeranjang(boolean adaItem) {
+        btnHapusItem.setEnabled(adaItem);
+        btnKosongkan.setEnabled(adaItem);
+        btnSimpanPesanan.setEnabled(adaItem);
+        btnBayar.setEnabled(adaItem);
     }
 
     public void tampilkanMenu(List<Menu> menuList) {
@@ -38,7 +54,7 @@ public class TransaksiPanel extends javax.swing.JPanel {
                 model.addRow(new Object[]{
                     m.getIdMenu(),
                     m.getNamaMenu(),
-                    String.format("Rp %,.0f", m.getHarga()),
+                    formatRupiah(m.getHarga()),
                     m.getStok()
                 });
             }
@@ -48,24 +64,30 @@ public class TransaksiPanel extends javax.swing.JPanel {
     public void tampilkanKeranjang(Pesanan p) {
         DefaultTableModel model = getKeranjangTableModel();
         model.setRowCount(0);
-        if (p == null) {
+        if (p == null || p.getDaftarDetail() == null || p.getDaftarDetail().isEmpty()) {
+            lblTotal.setText("Total Pembayaran");
             tampilkanTotal(0);
+            aturStatusTombolKeranjang(false);
             return;
         }
+        int totalItem = 0;
         for (DetailPesanan d : p.getDaftarDetail()) {
             String namaMenu = d.getMenu() != null ? d.getMenu().getNamaMenu() : "-";
+            totalItem += d.getJumlah();
             model.addRow(new Object[]{
                 namaMenu,
-                String.format("Rp %,.0f", d.getHargaSatuan()),
+                formatRupiah(d.getHargaSatuan()),
                 d.getJumlah(),
-                String.format("Rp %,.0f", d.getSubtotal())
+                formatRupiah(d.getSubtotal())
             });
         }
+        lblTotal.setText("Total Pembayaran (" + totalItem + " item)");
         tampilkanTotal(p.hitungTotal());
+        aturStatusTombolKeranjang(true);
     }
 
     public void tampilkanTotal(double total) {
-        lblNilaiTotal.setText(String.format("Rp %,.0f", total));
+        lblNilaiTotal.setText(formatRupiah(total));
     }
 
     public void tampilkanPesan(String pesan) {
@@ -112,6 +134,14 @@ public class TransaksiPanel extends javax.swing.JPanel {
         return tblKeranjang;
     }
 
+    public JTextField getTxtCariMenu() {
+        return txtCariMenu;
+    }
+
+    public JButton getBtnResetCariMenu() {
+        return btnResetCariMenu;
+    }
+
     public JSpinner getSpnJumlah() {
         return spnJumlah;
     }
@@ -122,6 +152,10 @@ public class TransaksiPanel extends javax.swing.JPanel {
 
     public JButton getBtnHapusItem() {
         return btnHapusItem;
+    }
+
+    public JButton getBtnKosongkan() {
+        return btnKosongkan;
     }
 
     public JButton getBtnSimpanPesanan() {
@@ -144,6 +178,10 @@ public class TransaksiPanel extends javax.swing.JPanel {
         lblJudul = new javax.swing.JLabel();
         splitPane = new javax.swing.JSplitPane();
         menuPanel = new javax.swing.JPanel();
+        searchMenuPanel = new javax.swing.JPanel();
+        lblCariMenu = new javax.swing.JLabel();
+        txtCariMenu = new javax.swing.JTextField();
+        btnResetCariMenu = new javax.swing.JButton();
         scrollMenu = new javax.swing.JScrollPane();
         tblMenu = new javax.swing.JTable();
         actionMenuPanel = new javax.swing.JPanel();
@@ -159,6 +197,7 @@ public class TransaksiPanel extends javax.swing.JPanel {
         lblNilaiTotal = new javax.swing.JLabel();
         footerButtonsPanel = new javax.swing.JPanel();
         btnHapusItem = new javax.swing.JButton();
+        btnKosongkan = new javax.swing.JButton();
         btnSimpanPesanan = new javax.swing.JButton();
         btnBayar = new javax.swing.JButton();
 
@@ -168,12 +207,27 @@ public class TransaksiPanel extends javax.swing.JPanel {
         lblJudul.setText("Transaksi Pesanan Kasir");
         add(lblJudul, java.awt.BorderLayout.NORTH);
 
-        splitPane.setDividerLocation(340);
+        splitPane.setDividerLocation(360);
         splitPane.setResizeWeight(0.45);
 
-        menuPanel.setBorder(javax.swing.BorderFactory.createTitledBorder("Daftar Menu"));
-        menuPanel.setMinimumSize(new java.awt.Dimension(220, 200));
+        menuPanel.setBorder(javax.swing.BorderFactory.createTitledBorder("Daftar Menu (klik ganda untuk tambah cepat)"));
+        menuPanel.setMinimumSize(new java.awt.Dimension(240, 200));
         menuPanel.setLayout(new java.awt.BorderLayout(0, 8));
+
+        searchMenuPanel.setBorder(javax.swing.BorderFactory.createEmptyBorder(4, 4, 0, 4));
+        searchMenuPanel.setLayout(new java.awt.BorderLayout(6, 0));
+
+        lblCariMenu.setText("Cari:");
+        searchMenuPanel.add(lblCariMenu, java.awt.BorderLayout.WEST);
+
+        txtCariMenu.setPreferredSize(new java.awt.Dimension(120, 30));
+        searchMenuPanel.add(txtCariMenu, java.awt.BorderLayout.CENTER);
+
+        btnResetCariMenu.setText("Reset");
+        btnResetCariMenu.setPreferredSize(new java.awt.Dimension(68, 30));
+        searchMenuPanel.add(btnResetCariMenu, java.awt.BorderLayout.EAST);
+
+        menuPanel.add(searchMenuPanel, java.awt.BorderLayout.NORTH);
 
         tblMenu.setModel(new javax.swing.table.DefaultTableModel(
             new Object [][] {
@@ -211,7 +265,7 @@ public class TransaksiPanel extends javax.swing.JPanel {
         splitPane.setLeftComponent(menuPanel);
 
         keranjangPanel.setBorder(javax.swing.BorderFactory.createTitledBorder("Keranjang Pesanan"));
-        keranjangPanel.setMinimumSize(new java.awt.Dimension(260, 200));
+        keranjangPanel.setMinimumSize(new java.awt.Dimension(280, 200));
         keranjangPanel.setLayout(new java.awt.BorderLayout(0, 8));
 
         tblKeranjang.setModel(new javax.swing.table.DefaultTableModel(
@@ -250,11 +304,15 @@ public class TransaksiPanel extends javax.swing.JPanel {
 
         footerPanel.add(totalBarPanel, java.awt.BorderLayout.NORTH);
 
-        footerButtonsPanel.setLayout(new java.awt.GridLayout(1, 3, 8, 0));
+        footerButtonsPanel.setLayout(new java.awt.GridLayout(1, 4, 8, 0));
 
         btnHapusItem.setText("Hapus Item");
         btnHapusItem.setPreferredSize(new java.awt.Dimension(90, 32));
         footerButtonsPanel.add(btnHapusItem);
+
+        btnKosongkan.setText("Kosongkan");
+        btnKosongkan.setPreferredSize(new java.awt.Dimension(90, 32));
+        footerButtonsPanel.add(btnKosongkan);
 
         btnSimpanPesanan.setText("Simpan");
         btnSimpanPesanan.setPreferredSize(new java.awt.Dimension(90, 32));
@@ -278,11 +336,14 @@ public class TransaksiPanel extends javax.swing.JPanel {
     private javax.swing.JPanel actionMenuPanel;
     private javax.swing.JButton btnBayar;
     private javax.swing.JButton btnHapusItem;
+    private javax.swing.JButton btnKosongkan;
+    private javax.swing.JButton btnResetCariMenu;
     private javax.swing.JButton btnSimpanPesanan;
     private javax.swing.JButton btnTambahItem;
     private javax.swing.JPanel footerButtonsPanel;
     private javax.swing.JPanel footerPanel;
     private javax.swing.JPanel keranjangPanel;
+    private javax.swing.JLabel lblCariMenu;
     private javax.swing.JLabel lblJudul;
     private javax.swing.JLabel lblJumlah;
     private javax.swing.JLabel lblNilaiTotal;
@@ -290,10 +351,12 @@ public class TransaksiPanel extends javax.swing.JPanel {
     private javax.swing.JPanel menuPanel;
     private javax.swing.JScrollPane scrollKeranjang;
     private javax.swing.JScrollPane scrollMenu;
+    private javax.swing.JPanel searchMenuPanel;
     private javax.swing.JSplitPane splitPane;
     private javax.swing.JSpinner spnJumlah;
     private javax.swing.JTable tblKeranjang;
     private javax.swing.JTable tblMenu;
     private javax.swing.JPanel totalBarPanel;
+    private javax.swing.JTextField txtCariMenu;
     // End of variables declaration//GEN-END:variables
 }

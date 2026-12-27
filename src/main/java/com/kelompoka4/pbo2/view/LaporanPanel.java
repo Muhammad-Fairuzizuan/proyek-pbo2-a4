@@ -1,6 +1,7 @@
 package com.kelompoka4.pbo2.view;
 
 import java.awt.Color;
+import java.util.Locale;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JOptionPane;
@@ -11,9 +12,11 @@ import javax.swing.table.DefaultTableModel;
 
 /**
  * Panel laporan daftar transaksi (JOIN) dan ringkasan penjualan per menu (GROUP BY)
- * dilengkapi penyaring tanggal, status, dan ekspor CSV.
+ * dilengkapi penyaring tanggal, status, reset filter, indikator status, dan ekspor CSV.
  */
 public class LaporanPanel extends javax.swing.JPanel {
+
+    private static final Locale LOCALE_ID = Locale.forLanguageTag("id-ID");
 
     public LaporanPanel() {
         initComponents();
@@ -25,9 +28,13 @@ public class LaporanPanel extends javax.swing.JPanel {
 
     public void setRingkasan(double pemasukan, double pengeluaran) {
         double laba = pemasukan - pengeluaran;
-        lblNilaiPemasukan.setText(String.format("Rp %,.0f", pemasukan));
-        lblNilaiPengeluaran.setText(String.format("Rp %,.0f", pengeluaran));
-        lblNilaiLaba.setText(String.format("Rp %,.0f", laba));
+        lblNilaiPemasukan.setText(String.format(LOCALE_ID, "Rp %,.0f", pemasukan));
+        lblNilaiPengeluaran.setText(String.format(LOCALE_ID, "Rp %,.0f", pengeluaran));
+        lblNilaiLaba.setText(String.format(LOCALE_ID, "Rp %,.0f", laba));
+    }
+
+    public void setInfoStatus(String teks) {
+        lblInfoStatus.setText(teks != null ? teks : "");
     }
 
     public void tampilkanPesan(String pesan) {
@@ -60,6 +67,10 @@ public class LaporanPanel extends javax.swing.JPanel {
 
     public JButton getBtnTampilkan() {
         return btnTampilkan;
+    }
+
+    public JButton getBtnResetFilter() {
+        return btnResetFilter;
     }
 
     public JButton getBtnEksporCsv() {
@@ -95,9 +106,12 @@ public class LaporanPanel extends javax.swing.JPanel {
         fieldSampaiPanel = new javax.swing.JPanel();
         lblSampai = new javax.swing.JLabel();
         txtTanggalAkhir = new javax.swing.JTextField();
+        actionStatusPanel = new javax.swing.JPanel();
         filterActionPanel = new javax.swing.JPanel();
         btnTampilkan = new javax.swing.JButton();
+        btnResetFilter = new javax.swing.JButton();
         btnEksporCsv = new javax.swing.JButton();
+        lblInfoStatus = new javax.swing.JLabel();
         summaryPanel = new javax.swing.JPanel();
         lblPemasukan = new javax.swing.JLabel();
         lblPengeluaran = new javax.swing.JLabel();
@@ -127,7 +141,7 @@ public class LaporanPanel extends javax.swing.JPanel {
         lblJenis.setText("Jenis Laporan");
         fieldJenisPanel.add(lblJenis, java.awt.BorderLayout.NORTH);
 
-        cmbJenisLaporan.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Daftar Transaksi (JOIN)", "Ringkasan Penjualan per Menu (GROUP BY)" }));
+        cmbJenisLaporan.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Daftar Transaksi", "Ringkasan Penjualan per Menu" }));
         cmbJenisLaporan.setPreferredSize(new java.awt.Dimension(160, 32));
         fieldJenisPanel.add(cmbJenisLaporan, java.awt.BorderLayout.CENTER);
 
@@ -166,6 +180,8 @@ public class LaporanPanel extends javax.swing.JPanel {
 
         filterPanel.add(filterFieldsPanel, java.awt.BorderLayout.NORTH);
 
+        actionStatusPanel.setLayout(new java.awt.BorderLayout(0, 6));
+
         filterActionPanel.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 4, 0, 12));
         filterActionPanel.setLayout(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 8, 0));
 
@@ -174,11 +190,23 @@ public class LaporanPanel extends javax.swing.JPanel {
         btnTampilkan.setPreferredSize(new java.awt.Dimension(150, 32));
         filterActionPanel.add(btnTampilkan);
 
+        btnResetFilter.setText("Reset Filter");
+        btnResetFilter.setPreferredSize(new java.awt.Dimension(110, 32));
+        filterActionPanel.add(btnResetFilter);
+
         btnEksporCsv.setText("Ekspor CSV");
-        btnEksporCsv.setPreferredSize(new java.awt.Dimension(120, 32));
+        btnEksporCsv.setPreferredSize(new java.awt.Dimension(115, 32));
         filterActionPanel.add(btnEksporCsv);
 
-        filterPanel.add(filterActionPanel, java.awt.BorderLayout.CENTER);
+        actionStatusPanel.add(filterActionPanel, java.awt.BorderLayout.NORTH);
+
+        lblInfoStatus.setFont(new java.awt.Font("Segoe UI", 2, 12)); // NOI18N
+        lblInfoStatus.setForeground(new java.awt.Color(109, 76, 65));
+        lblInfoStatus.setText("Siap menampilkan laporan.");
+        lblInfoStatus.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 12, 0, 12));
+        actionStatusPanel.add(lblInfoStatus, java.awt.BorderLayout.SOUTH);
+
+        filterPanel.add(actionStatusPanel, java.awt.BorderLayout.CENTER);
 
         summaryPanel.setBackground(new java.awt.Color(245, 239, 234));
         summaryPanel.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 12, 10, 12));
@@ -233,7 +261,9 @@ public class LaporanPanel extends javax.swing.JPanel {
     }// </editor-fold>//GEN-END:initComponents
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
+    private javax.swing.JPanel actionStatusPanel;
     private javax.swing.JButton btnEksporCsv;
+    private javax.swing.JButton btnResetFilter;
     private javax.swing.JButton btnTampilkan;
     private javax.swing.JComboBox<String> cmbJenisLaporan;
     private javax.swing.JComboBox<String> cmbStatus;
@@ -245,6 +275,7 @@ public class LaporanPanel extends javax.swing.JPanel {
     private javax.swing.JPanel filterFieldsPanel;
     private javax.swing.JPanel filterPanel;
     private javax.swing.JLabel lblDari;
+    private javax.swing.JLabel lblInfoStatus;
     private javax.swing.JLabel lblJenis;
     private javax.swing.JLabel lblJudul;
     private javax.swing.JLabel lblLaba;

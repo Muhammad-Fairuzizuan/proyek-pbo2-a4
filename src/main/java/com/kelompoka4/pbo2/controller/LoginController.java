@@ -4,15 +4,18 @@
  */
 package com.kelompoka4.pbo2.controller;
 
+import com.kelompoka4.pbo2.dao.DataAksesException;
 import com.kelompoka4.pbo2.dao.KategoriDao;
 import com.kelompoka4.pbo2.dao.LaporanDao;
 import com.kelompoka4.pbo2.dao.MenuDao;
 import com.kelompoka4.pbo2.dao.PembayaranDao;
+import com.kelompoka4.pbo2.dao.PenggunaDao;
 import com.kelompoka4.pbo2.dao.PesananDao;
 import com.kelompoka4.pbo2.dao.jdbc.KategoriDaoJdbc;
 import com.kelompoka4.pbo2.dao.jdbc.LaporanDaoJdbc;
 import com.kelompoka4.pbo2.dao.jdbc.MenuDaoJdbc;
 import com.kelompoka4.pbo2.dao.jdbc.PembayaranDaoJdbc;
+import com.kelompoka4.pbo2.dao.jdbc.PenggunaDaoJdbc;
 import com.kelompoka4.pbo2.dao.jdbc.PesananDaoJdbc;
 import com.kelompoka4.pbo2.model.Pengguna;
 import com.kelompoka4.pbo2.model.Role;
@@ -25,6 +28,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.Optional;
 
 /**
  *
@@ -33,12 +37,18 @@ import java.util.Locale;
 public class LoginController {
 
     private final LoginFrame loginFrame;
+    private final PenggunaDao penggunaDao;
     private static Pengguna penggunaAktif;
     private static String namaUserAktif;
     private static Role roleAktif;
 
     public LoginController(LoginFrame loginFrame) {
+        this(loginFrame, new PenggunaDaoJdbc());
+    }
+
+    public LoginController(LoginFrame loginFrame, PenggunaDao penggunaDao) {
         this.loginFrame = loginFrame;
+        this.penggunaDao = penggunaDao;
         bersihkanSesi();
         initListeners();
     }
@@ -50,26 +60,34 @@ public class LoginController {
     public void prosesLogin() {
         String username = loginFrame.getTxtUsername().getText().trim();
         char[] passwordChars = loginFrame.getTxtPassword().getPassword();
-        boolean passwordKosong = passwordChars.length == 0;
+        String plainPassword = new String(passwordChars);
         Arrays.fill(passwordChars, '\0');
 
-        if (username.isEmpty() || passwordKosong) {
+        if (username.isEmpty() || plainPassword.isEmpty()) {
             loginFrame.tampilkanError("Username dan password wajib diisi.");
             return;
         }
 
-        // TODO: ganti dengan autentikasi PenggunaDao + verifikasiPassword(...)
-        // saat PenggunaDao & PenggunaDaoJdbc sudah dibuat oleh tim DAO.
-        Pengguna sementara = new Pengguna();
-        sementara.setIdPengguna(0);
-        sementara.setNamaLengkap(username);
-        sementara.setUsername(username);
-        sementara.setPassword("");
-        sementara.setRole(Role.ADMIN);
+        Pengguna pengguna;
+        try {
+            Optional<Pengguna> hasil = penggunaDao.cariBerdasarkanUsername(username);
+            if (hasil.isEmpty() || !verifikasiPassword(plainPassword, hasil.get().getPassword())) {
+                loginFrame.tampilkanError("Username atau password salah.");
+                return;
+            }
+            pengguna = hasil.get();
+        } catch (DataAksesException ex) {
+            String pesan = ex.getMessage();
+            if (ex.getCause() != null && ex.getCause().getMessage() != null) {
+                pesan += "\n\nDetail: " + ex.getCause().getMessage();
+            }
+            loginFrame.tampilkanError(pesan);
+            return;
+        }
 
-        penggunaAktif = sementara;
-        namaUserAktif = sementara.getNamaLengkap();
-        roleAktif = sementara.getRole();
+        penggunaAktif = pengguna;
+        namaUserAktif = pengguna.getNamaLengkap();
+        roleAktif = pengguna.getRole();
 
         loginFrame.tampilkanPesan(
                 "Login berhasil sebagai " + namaUserAktif + " (" + roleAktif.name() + ").");

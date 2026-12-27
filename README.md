@@ -23,8 +23,9 @@ Proyek Kelompok **A4** mata kuliah **Pemrograman Berbasis Objek 2 (PBO 2)** — 
 
 - **Java**: JDK 17+ (`maven.compiler.release` = 17)
 - **Build Tool**: Apache Maven
-- **GUI**: Java Swing (NetBeans GUI Builder `.form`) + **FlatLaf 3.7.2** (`com.formdev:flatlaf`)
+- **GUI**: Java Swing (NetBeans GUI Builder `.form`) + **FlatLaf** (`com.formdev:flatlaf`)
 - **Database**: MySQL 8+ (`com.mysql:mysql-connector-j:8.4.0`), skrip inisialisasi di `database/kakeko.sql`, dan konfigurasi koneksi lokal melalui `config.properties` (lihat `config.example.properties`)
+- **Unit Testing**: JUnit 5 (`org.junit.jupiter:junit-jupiter:5.10.2`)
 
 ---
 
@@ -34,28 +35,42 @@ Proyek Kelompok **A4** mata kuliah **Pemrograman Berbasis Objek 2 (PBO 2)** — 
 src/main/java/com/kelompoka4/pbo2/
 ├── App.java               # Entry point aplikasi & inisialisasi FlatLaf
 ├── config/                # Konfigurasi koneksi database MySQL (Database.java)
-├── model/                 # Kelas entitas domain & enum (Kategori, Menu, Pengguna, dll.)
-├── dao/                   # Interface DAO & DataAksesException
+├── model/                 # Kelas entitas domain, enum, dan DTO laporan
+├── dao/                   # Interface DAO (Kategori, Menu, Pengguna, Pesanan, Pembayaran, Laporan)
 │   ├── memori/            # Implementasi DAO di memori (KategoriDaoMemori)
-│   └── jdbc/              # Implementasi DAO JDBC MySQL (KategoriDaoJdbc, MenuDaoJdbc)
-├── service/               # Logika bisnis transaksi & pembayaran
-├── controller/            # Penghubung View dan DAO, validasi, serta penanganan error
+│   └── jdbc/              # Implementasi DAO JDBC MySQL (PreparedStatement + transaksi + JOIN/GROUP BY)
+├── service/               # Logika bisnis transaksi pesanan & pembayaran (PesananService, PembayaranService)
+├── controller/            # Penghubung View, Service, dan DAO, validasi, serta ekspor CSV
 └── view/                  # Form & panel Swing NetBeans GUI Builder (.java + .form)
+
+src/test/java/com/kelompoka4/pbo2/service/
+└── TransaksiServiceTest.java  # 7 unit test aturan transaksi & pembayaran
 ```
 
 ---
 
-## Cara Menjalankan Aplikasi (Checkpoint 3 — MySQL & JDBC)
+## Cara Menjalankan Aplikasi & Unit Test (Checkpoint 4)
 
-1. **Aktifkan MySQL** (misalnya melalui Laragon).
+1. **Aktifkan MySQL** (service MySQL80 atau Laragon).
 2. **Import skrip database**: jalankan `database/kakeko.sql` (via HeidiSQL, phpMyAdmin, atau MySQL CLI) untuk membuat database `kakeko_db`, seluruh 7 tabel, beserta data contoh awal.
 3. **Siapkan konfigurasi lokal**: salin `config.example.properties` menjadi `config.properties`, lalu sesuaikan `db.url`, `db.username`, dan `db.password` dengan MySQL lokal Anda.
    > File `config.properties` sudah tercantum di `.gitignore` agar kredensial lokal tidak ikut ter-commit.
-4. **Jalankan proyek**:
-   - **Apache NetBeans**: buka proyek → **Build** (`F11`) → **Run** (`F6`) atau klik kanan `App.java` → **Run File** (`Shift+F6`).
+4. **Jalankan unit test**:
+   ```bash
+   mvn test
+   ```
+   Pastikan seluruh 7 test pada `TransaksiServiceTest` lulus (`Failures: 0, Errors: 0`).
+5. **Jalankan proyek**:
+   - **Apache NetBeans**: buka proyek → **Clean and Build** → **Run** (`F6`).
    - **Maven CLI**:
      ```bash
      mvn clean compile
      mvn exec:java
      ```
-5. **Login uji**: masukkan username dan password (contoh: `admin` / `admin123`), lalu uji fitur **tampil, cari, tambah, ubah, dan hapus** pada **Master Kategori** dan **Master Menu**.
+6. **Akun uji bawaan (`database/kakeko.sql`)**:
+   - **Admin** (akses penuh): `admin` / `admin123`
+   - **Kasir** (halaman Transaksi Kasir): `kasir1` / `kasir123`
+   - **Pimpinan** (halaman Laporan): `pimpinan` / `pimpinan123`
+7. **Fitur utama Checkpoint 4**:
+   - **Transaksi Kasir**: pencarian menu, klik ganda tambah cepat, keranjang pesanan dengan jumlah item & tombol kosongkan, validasi stok & pengurangan stok melalui `PesananService`, serta pembayaran tunai (`PembayaranDialog` dengan dukungan pemisah ribuan, indikator status real-time, tombol *Uang Pas*, dan ubah status `LUNAS` melalui `PembayaranService`).
+   - **Laporan**: Daftar Transaksi (`JOIN` + penyaring tanggal & status + reset filter + ekspor CSV) dan Ringkasan Penjualan per Menu (`GROUP BY` khusus transaksi `LUNAS` + ekspor CSV).

@@ -84,6 +84,7 @@ public class LaporanDaoJdbc implements LaporanDao {
                 + "JOIN menu m ON dp.id_menu = m.id_menu "
                 + "JOIN kategori k ON m.id_kategori = k.id_kategori "
                 + "WHERE DATE(p.tanggal) BETWEEN ? AND ? "
+                + "AND p.status = 'LUNAS' "
                 + "GROUP BY m.id_menu, m.nama_menu, k.nama_kategori "
                 + "ORDER BY total_qty DESC, total_omzet DESC";
 

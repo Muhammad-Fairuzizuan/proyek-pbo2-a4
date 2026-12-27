@@ -51,6 +51,7 @@ public class LaporanController {
 
     private final LaporanPanel view;
     private final LaporanDao laporanDao;
+    private boolean sedangReset = false;
 
     public LaporanController(LaporanPanel view) {
         this(view, new LaporanDaoJdbc());
@@ -73,13 +74,29 @@ public class LaporanController {
 
     private void initListeners() {
         view.getBtnTampilkan().addActionListener(e -> tampilkanLaporan());
-        view.getCmbJenisLaporan().addActionListener(e -> tampilkanLaporan());
+        view.getBtnResetFilter().addActionListener(e -> resetFilter());
+        view.getCmbJenisLaporan().addActionListener(e -> {
+            if (!sedangReset) {
+                tampilkanLaporan();
+            }
+        });
         view.getCmbStatus().addActionListener(e -> {
-            if (view.getCmbJenisLaporan().getSelectedIndex() == 0) {
+            if (!sedangReset && view.getCmbJenisLaporan().getSelectedIndex() == 0) {
                 tampilkanLaporan();
             }
         });
         view.getBtnEksporCsv().addActionListener(e -> eksporCsv());
+    }
+
+    public void resetFilter() {
+        sedangReset = true;
+        try {
+            setTanggalDefault();
+            view.getCmbStatus().setSelectedIndex(0);
+        } finally {
+            sedangReset = false;
+        }
+        tampilkanLaporan();
     }
 
     private LocalDate parseTanggalOpsional(String teks, String labelKolom) {
@@ -142,12 +159,17 @@ public class LaporanController {
                 tampilkanRingkasanMenu(dataRingkasan);
                 // Samakan angka kartu Pemasukan ke transaksi LUNAS agar konsisten dengan mode Daftar Transaksi
                 totalPemasukan = hitungTotalPemasukanLunas(mulaiQuery, akhirQuery);
+                view.setInfoStatus("Menampilkan " + dataRingkasan.size()
+                        + " menu terjual (khusus transaksi LUNAS; filter status dinonaktifkan).");
             } else {
                 String statusFilter = getFilterStatus();
                 List<ItemLaporanTransaksi> dataTransaksi = (laporanDao != null)
                         ? laporanDao.cariDaftarTransaksi(mulaiQuery, akhirQuery, statusFilter)
                         : Collections.emptyList();
                 totalPemasukan = tampilkanDaftarTransaksi(dataTransaksi);
+                String labelStatus = (statusFilter == null) ? "SEMUA" : statusFilter;
+                view.setInfoStatus("Menampilkan " + dataTransaksi.size()
+                        + " transaksi | Status: " + labelStatus + ".");
             }
 
             if (laporanDao != null) {

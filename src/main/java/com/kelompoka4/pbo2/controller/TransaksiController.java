@@ -24,11 +24,16 @@ import com.kelompoka4.pbo2.view.PembayaranDialog;
 import com.kelompoka4.pbo2.view.TransaksiPanel;
 import java.awt.Frame;
 import java.awt.Window;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 
 /**
  *
@@ -43,6 +48,7 @@ public class TransaksiController {
     private final PesananService pesananService;
     private final PembayaranService pembayaranService;
     private final List<DetailPesanan> keranjang = new ArrayList<>();
+    private final List<Menu> semuaMenuAktif = new ArrayList<>();
 
     public TransaksiController(TransaksiPanel view) {
         this(view, new MenuDaoJdbc(), new PesananDaoJdbc(), new PembayaranDaoJdbc());
@@ -78,8 +84,37 @@ public class TransaksiController {
     private void initListeners() {
         view.getBtnTambahItem().addActionListener(e -> jalankan(this::tambahItem));
         view.getBtnHapusItem().addActionListener(e -> jalankan(this::hapusItem));
+        view.getBtnKosongkan().addActionListener(e -> jalankan(this::kosongkanKeranjang));
         view.getBtnSimpanPesanan().addActionListener(e -> jalankan(this::simpanPesanan));
         view.getBtnBayar().addActionListener(e -> jalankan(this::bukaDialogPembayaran));
+        view.getBtnResetCariMenu().addActionListener(e -> {
+            view.getTxtCariMenu().setText("");
+            saringDaftarMenu();
+        });
+        view.getTxtCariMenu().getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                saringDaftarMenu();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                saringDaftarMenu();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                saringDaftarMenu();
+            }
+        });
+        view.getTblMenu().addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent evt) {
+                if (evt.getClickCount() == 2 && view.getSelectedMenuId() > 0) {
+                    jalankan(TransaksiController.this::tambahItem);
+                }
+            }
+        });
     }
 
     private void jalankan(Runnable aksi) {
@@ -116,14 +151,33 @@ public class TransaksiController {
 
     public void muatDaftarMenu() {
         jalankan(() -> {
-            List<Menu> menuAktif = new ArrayList<>();
+            semuaMenuAktif.clear();
             for (Menu m : menuDao.cariSemua()) {
                 if (m != null && m.isAktif()) {
-                    menuAktif.add(m);
+                    semuaMenuAktif.add(m);
                 }
             }
-            view.tampilkanMenu(menuAktif);
+            saringDaftarMenu();
         });
+    }
+
+    private void saringDaftarMenu() {
+        String kataKunci = view.getTxtCariMenu().getText().trim().toLowerCase(LOCALE_ID);
+        if (kataKunci.isEmpty()) {
+            view.tampilkanMenu(semuaMenuAktif);
+            return;
+        }
+        List<Menu> terfilter = new ArrayList<>();
+        for (Menu m : semuaMenuAktif) {
+            String nama = m.getNamaMenu() != null ? m.getNamaMenu().toLowerCase(LOCALE_ID) : "";
+            String kategori = (m.getKategori() != null && m.getKategori().getNamaKategori() != null)
+                    ? m.getKategori().getNamaKategori().toLowerCase(LOCALE_ID)
+                    : "";
+            if (nama.contains(kataKunci) || kategori.contains(kataKunci)) {
+                terfilter.add(m);
+            }
+        }
+        view.tampilkanMenu(terfilter);
     }
 
     private void tambahItem() {
@@ -187,6 +241,21 @@ public class TransaksiController {
         view.tampilkanKeranjang(keranjang.isEmpty() ? null : buatDraftPesanan(null));
     }
 
+    private void kosongkanKeranjang() {
+        if (keranjang.isEmpty()) {
+            return;
+        }
+        int konfirmasi = JOptionPane.showConfirmDialog(
+                view,
+                "Kosongkan seluruh item di keranjang pesanan?",
+                "Konfirmasi Kosongkan Keranjang",
+                JOptionPane.YES_NO_OPTION
+        );
+        if (konfirmasi == JOptionPane.YES_OPTION) {
+            resetKeranjang();
+        }
+    }
+
     private void simpanPesanan() {
         if (keranjang.isEmpty()) {
             throw new IllegalArgumentException("Keranjang pesanan masih kosong.");
@@ -242,9 +311,9 @@ public class TransaksiController {
             }
             double nominalDiterima;
             try {
-                nominalDiterima = Double.parseDouble(teksNominal);
+                nominalDiterima = PembayaranDialog.parseNominal(teksNominal);
             } catch (NumberFormatException ex) {
-                throw new IllegalArgumentException("Nominal diterima harus berupa angka (contoh: 50000).");
+                throw new IllegalArgumentException("Nominal diterima harus berupa angka (contoh: 50000 atau 50.000).");
             }
             if (!Double.isFinite(nominalDiterima) || nominalDiterima <= 0) {
                 throw new IllegalArgumentException("Nominal diterima harus lebih dari 0.");
@@ -289,7 +358,11 @@ public class TransaksiController {
             dialog.dispose();
         }, dialog));
 
-        dialog.getTxtNominalDiterima().addActionListener(e -> dialog.getBtnKonfirmasi().doClick());
+        dialog.getTxtNominalDiterima().addActionListener(e -> {
+            if (dialog.getBtnKonfirmasi().isEnabled()) {
+                dialog.getBtnKonfirmasi().doClick();
+            }
+        });
         dialog.setLocationRelativeTo(parent);
         SwingUtilities.invokeLater(dialog.getTxtNominalDiterima()::requestFocusInWindow);
         dialog.setVisible(true);
