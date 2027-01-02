@@ -1,7 +1,6 @@
 package com.kelompoka4.pbo2.service;
 
 import com.kelompoka4.pbo2.dao.PenggunaDao;
-import com.kelompoka4.pbo2.dao.jdbc.PenggunaDaoJdbc;
 import com.kelompoka4.pbo2.model.Pengguna;
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
@@ -9,114 +8,60 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
-import java.util.Locale;
-import java.util.Optional;
+import java.util.HexFormat;
+import java.util.Objects;
 
 /**
- * Layanan autentikasi pengguna dengan hashing SHA-256 dan verifikasi constant-time.
+ * Memeriksa username dan kata sandi. Kata sandi tidak pernah disimpan atau dibandingkan
+ * dalam bentuk asli, melainkan sebagai hash SHA-256.
+ * Catatan: aplikasi sungguhan sebaiknya memakai hash lambat bergaram seperti bcrypt atau Argon2.
  */
 public class AutentikasiService {
 
-    private final PenggunaDao penggunaDao;
+    private final PenggunaDao dao;
 
-    public AutentikasiService() {
-        this(new PenggunaDaoJdbc());
+    public AutentikasiService(PenggunaDao dao) {
+        this.dao = Objects.requireNonNull(dao, "PenggunaDao tidak boleh null.");
     }
 
-    public AutentikasiService(PenggunaDao penggunaDao) {
-        this.penggunaDao = penggunaDao;
-    }
-
-    public Optional<Pengguna> autentikasi(String username, char[] password) {
-        if (username == null || username.isBlank() || password == null || password.length == 0) {
-            return Optional.empty();
+    public Pengguna login(String username, char[] kataSandi) throws LoginGagalException {
+        if (username == null || username.isBlank() || kataSandi == null || kataSandi.length == 0) {
+            throw new LoginGagalException("Username dan kata sandi wajib diisi.");
         }
-        Optional<Pengguna> hasil = penggunaDao.cariBerdasarkanUsername(username.trim());
-        if (hasil.isEmpty()) {
-            return Optional.empty();
-        }
-        Pengguna pengguna = hasil.get();
-        if (!verifikasiPassword(password, pengguna.getPassword())) {
-            return Optional.empty();
-        }
-        // Bersihkan hash password sebelum disimpan ke memori sesi
-        Pengguna sesiPengguna = new Pengguna(
-                pengguna.getIdPengguna(),
-                pengguna.getNamaLengkap(),
-                pengguna.getUsername(),
+        Pengguna ditemukan = dao.cariDenganHash(username.trim(), hash(kataSandi))
+                // Pesan sengaja tidak menyebutkan bagian mana yang salah
+                .orElseThrow(() -> new LoginGagalException("Username atau kata sandi salah."));
+        // Salin objek Pengguna tanpa membawa hash kata sandi ke sesi aplikasi
+        return new Pengguna(
+                ditemukan.getIdPengguna(),
+                ditemukan.getNamaLengkap(),
+                ditemukan.getUsername(),
                 "",
-                pengguna.getRole()
+                ditemukan.getRole()
         );
-        return Optional.of(sesiPengguna);
     }
 
-    public Optional<Pengguna> autentikasi(String username, String password) {
-        if (password == null) {
-            return Optional.empty();
+    /**
+     * Hash SHA-256 dalam bentuk 64 karakter heksadesimal lowercase,
+     * sama dengan SHA2(teks, 256) di MySQL.
+     */
+    public static String hash(char[] kataSandi) {
+        if (kataSandi == null) {
+            throw new IllegalArgumentException("Kata sandi tidak boleh null.");
         }
-        char[] chars = password.toCharArray();
+        ByteBuffer buffer = StandardCharsets.UTF_8.encode(CharBuffer.wrap(kataSandi));
+        byte[] data = new byte[buffer.remaining()];
+        buffer.get(data);
         try {
-            return autentikasi(username, chars);
-        } finally {
-            Arrays.fill(chars, '\0');
-        }
-    }
-
-    public static String hashPassword(String plainPassword) {
-        if (plainPassword == null) {
-            throw new IllegalArgumentException("Password tidak boleh null.");
-        }
-        char[] chars = plainPassword.toCharArray();
-        try {
-            return hashPassword(chars);
-        } finally {
-            Arrays.fill(chars, '\0');
-        }
-    }
-
-    public static String hashPassword(char[] plainPassword) {
-        if (plainPassword == null) {
-            throw new IllegalArgumentException("Password tidak boleh null.");
-        }
-        ByteBuffer byteBuffer = StandardCharsets.UTF_8.encode(CharBuffer.wrap(plainPassword));
-        byte[] passwordBytes = new byte[byteBuffer.remaining()];
-        byteBuffer.get(passwordBytes);
-        try {
-            MessageDigest md = MessageDigest.getInstance("SHA-256");
-            byte[] digest = md.digest(passwordBytes);
-            StringBuilder sb = new StringBuilder(digest.length * 2);
-            for (byte b : digest) {
-                sb.append(String.format("%02x", b));
-            }
-            return sb.toString();
+            MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
+            return HexFormat.of().formatHex(sha256.digest(data));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("Algoritma SHA-256 tidak tersedia.", e);
         } finally {
-            Arrays.fill(passwordBytes, (byte) 0);
-            if (byteBuffer.hasArray()) {
-                Arrays.fill(byteBuffer.array(), (byte) 0);
+            Arrays.fill(data, (byte) 0); // hapus salinan kata sandi dari memori
+            if (buffer.hasArray()) {
+                Arrays.fill(buffer.array(), (byte) 0);
             }
         }
-    }
-
-    public static boolean verifikasiPassword(String plainPassword, String storedHash) {
-        if (plainPassword == null || storedHash == null || storedHash.isBlank()) {
-            return false;
-        }
-        char[] chars = plainPassword.toCharArray();
-        try {
-            return verifikasiPassword(chars, storedHash);
-        } finally {
-            Arrays.fill(chars, '\0');
-        }
-    }
-
-    public static boolean verifikasiPassword(char[] plainPassword, String storedHash) {
-        if (plainPassword == null || storedHash == null || storedHash.isBlank()) {
-            return false;
-        }
-        byte[] computed = hashPassword(plainPassword).getBytes(StandardCharsets.UTF_8);
-        byte[] expected = storedHash.trim().toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8);
-        return MessageDigest.isEqual(computed, expected);
     }
 }

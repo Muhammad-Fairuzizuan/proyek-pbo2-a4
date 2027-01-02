@@ -41,8 +41,8 @@ class TransaksiServiceTest {
     @BeforeEach
     void setUp() {
         menuDao = new MenuDaoStub();
-        pesananDao = new PesananDaoStub();
-        pembayaranDao = new PembayaranDaoStub();
+        pesananDao = new PesananDaoStub(menuDao);
+        pembayaranDao = new PembayaranDaoStub(pesananDao);
 
         pesananService = new PesananService(pesananDao, menuDao);
         pembayaranService = new PembayaranService(pembayaranDao, pesananDao);
@@ -243,8 +243,13 @@ class TransaksiServiceTest {
 
     private static class PesananDaoStub implements PesananDao {
 
+        private final MenuDaoStub menuDao;
         private final Map<Integer, Pesanan> data = new LinkedHashMap<>();
         private int nextId = 1;
+
+        PesananDaoStub(MenuDaoStub menuDao) {
+            this.menuDao = menuDao;
+        }
 
         @Override
         public List<Pesanan> cariSemua() {
@@ -258,6 +263,15 @@ class TransaksiServiceTest {
 
         @Override
         public Pesanan simpan(Pesanan pesanan) {
+            // Simulasi transaksi atomik PesananDaoJdbc: simpan header + detail + kurangi stok
+            for (DetailPesanan detail : pesanan.getDaftarDetail()) {
+                Menu menu = menuDao.cariBerdasarkanId(detail.getMenu().getIdMenu())
+                        .orElseThrow(() -> new IllegalStateException("Menu tidak ditemukan di stub."));
+                if (menu.getStok() < detail.getJumlah()) {
+                    throw new IllegalStateException("Stok menu tidak mencukupi di stub.");
+                }
+                menu.setStok(menu.getStok() - detail.getJumlah());
+            }
             if (pesanan.getIdPesanan() <= 0) {
                 pesanan.setIdPesanan(nextId++);
             }
@@ -282,8 +296,13 @@ class TransaksiServiceTest {
 
     private static class PembayaranDaoStub implements PembayaranDao {
 
+        private final PesananDaoStub pesananDao;
         private final Map<Integer, Pembayaran> data = new LinkedHashMap<>();
         private int nextId = 1;
+
+        PembayaranDaoStub(PesananDaoStub pesananDao) {
+            this.pesananDao = pesananDao;
+        }
 
         @Override
         public List<Pembayaran> cariSemua() {
@@ -302,10 +321,16 @@ class TransaksiServiceTest {
 
         @Override
         public Pembayaran simpan(Pembayaran pembayaran) {
+            // Simulasi transaksi atomik PembayaranDaoJdbc: simpan pembayaran + ubah status LUNAS
             if (pembayaran.getIdPembayaran() <= 0) {
                 pembayaran.setIdPembayaran(nextId++);
             }
             data.put(pembayaran.getIdPembayaran(), pembayaran);
+            if (pembayaran.getPesanan() != null) {
+                pesananDao.cariBerdasarkanId(pembayaran.getPesanan().getIdPesanan())
+                        .ifPresent(p -> p.setStatus(StatusPesanan.LUNAS));
+                pembayaran.getPesanan().setStatus(StatusPesanan.LUNAS);
+            }
             return pembayaran;
         }
     }

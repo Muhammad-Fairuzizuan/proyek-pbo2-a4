@@ -20,12 +20,15 @@ import com.kelompoka4.pbo2.dao.jdbc.PesananDaoJdbc;
 import com.kelompoka4.pbo2.model.Pengguna;
 import com.kelompoka4.pbo2.model.Role;
 import com.kelompoka4.pbo2.service.AutentikasiService;
+import com.kelompoka4.pbo2.service.LoginGagalException;
 import com.kelompoka4.pbo2.service.PembayaranService;
 import com.kelompoka4.pbo2.service.PesananService;
 import com.kelompoka4.pbo2.view.LoginFrame;
 import com.kelompoka4.pbo2.view.MainFrame;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.Arrays;
-import java.util.Optional;
+import java.util.Locale;
 
 /**
  *
@@ -72,25 +75,23 @@ public class LoginController {
                 return;
             }
 
-            Optional<Pengguna> hasil = autentikasiService.autentikasi(username, passwordChars);
-            if (hasil.isEmpty()) {
-                jumlahGagalLogin++;
-                if (jumlahGagalLogin >= MAX_GAGAL_LOGIN) {
-                    loginFrame.tampilkanError(
-                            "Batas maksimal gagal login (" + MAX_GAGAL_LOGIN
-                            + " kali) tercapai. Aplikasi akan ditutup.");
-                    tutupAplikasi();
-                    return;
-                }
-                int sisa = MAX_GAGAL_LOGIN - jumlahGagalLogin;
-                loginFrame.tampilkanPesanStatus(
-                        "Username atau password salah. Sisa percobaan: " + sisa + ".");
-                loginFrame.kosongkanPassword();
-                return;
-            }
-            pengguna = hasil.get();
+            pengguna = autentikasiService.login(username, passwordChars);
             jumlahGagalLogin = 0;
             loginFrame.tampilkanPesanStatus("");
+        } catch (LoginGagalException ex) {
+            jumlahGagalLogin++;
+            if (jumlahGagalLogin >= MAX_GAGAL_LOGIN) {
+                loginFrame.tampilkanError(
+                        "Batas maksimal gagal login (" + MAX_GAGAL_LOGIN
+                        + " kali) tercapai. Aplikasi akan ditutup.");
+                tutupAplikasi();
+                return;
+            }
+            int sisa = MAX_GAGAL_LOGIN - jumlahGagalLogin;
+            loginFrame.tampilkanPesanStatus(
+                    ex.getMessage() + " Sisa percobaan: " + sisa + ".");
+            loginFrame.kosongkanPassword();
+            return;
         } catch (DataAksesException ex) {
             String pesan = ex.getMessage();
             if (ex.getCause() != null && ex.getCause().getMessage() != null) {
@@ -162,11 +163,24 @@ public class LoginController {
     }
 
     public static String hashPassword(String plainPassword) {
-        return AutentikasiService.hashPassword(plainPassword);
+        if (plainPassword == null) {
+            throw new IllegalArgumentException("Password tidak boleh null.");
+        }
+        char[] chars = plainPassword.toCharArray();
+        try {
+            return AutentikasiService.hash(chars);
+        } finally {
+            Arrays.fill(chars, '\0');
+        }
     }
 
     public static boolean verifikasiPassword(String plainPassword, String storedHash) {
-        return AutentikasiService.verifikasiPassword(plainPassword, storedHash);
+        if (plainPassword == null || storedHash == null || storedHash.isBlank()) {
+            return false;
+        }
+        byte[] computed = hashPassword(plainPassword).getBytes(StandardCharsets.UTF_8);
+        byte[] expected = storedHash.trim().toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8);
+        return MessageDigest.isEqual(computed, expected);
     }
 
     public static Pengguna getPenggunaAktif() {

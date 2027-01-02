@@ -8,8 +8,8 @@ import com.kelompoka4.pbo2.model.Pesanan;
 import com.kelompoka4.pbo2.model.StatusPesanan;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public class PesananService {
 
@@ -30,10 +30,9 @@ public class PesananService {
             throw new IllegalArgumentException("Data kasir/pengguna pada pesanan wajib diisi.");
         }
 
-        List<Menu> daftarMenuUpdate = new ArrayList<>();
-        List<Integer> daftarQtyKurang = new ArrayList<>();
+        Map<Integer, Integer> totalDimintaPerMenu = new LinkedHashMap<>();
 
-        // 2. Validasi tiap item detail
+        // 2. Validasi tiap item detail (termasuk akumulasi jika menu yang sama muncul lebih dari sekali)
         for (DetailPesanan detail : pesanan.getDaftarDetail()) {
             if (detail == null || detail.getMenu() == null) {
                 throw new IllegalArgumentException("Detail pesanan atau menu tidak valid.");
@@ -50,19 +49,19 @@ public class PesananService {
             if (!menu.isAktif()) {
                 throw new IllegalArgumentException("Menu '" + menu.getNamaMenu() + "' sedang tidak aktif.");
             }
-            if (menu.getStok() < detail.getJumlah()) {
+
+            int totalDiminta = totalDimintaPerMenu.getOrDefault(menu.getIdMenu(), 0) + detail.getJumlah();
+            if (menu.getStok() < totalDiminta) {
                 throw new IllegalArgumentException(
                         "Stok menu '" + menu.getNamaMenu() + "' tidak mencukupi. Sisa stok: " + menu.getStok()
                 );
             }
+            totalDimintaPerMenu.put(menu.getIdMenu(), totalDiminta);
 
             // 3. Salin harga & hitung subtotal
             detail.setMenu(menu);
             detail.setHargaSatuan(menu.getHarga());
             detail.hitungSubtotal();
-
-            daftarMenuUpdate.add(menu);
-            daftarQtyKurang.add(detail.getJumlah());
         }
 
         // 4. Hitung total & lengkapi header pesanan
@@ -74,16 +73,7 @@ public class PesananService {
             pesanan.setStatus(StatusPesanan.DISIMPAN);
         }
 
-        // 5. Simpan pesanan (header + detail dalam transaksi JDBC)
-        Pesanan tersimpan = pesananDao.simpan(pesanan);
-
-        // 6. Kurangi stok menu melalui menuDao.ubah(...)
-        for (int i = 0; i < daftarMenuUpdate.size(); i++) {
-            Menu menu = daftarMenuUpdate.get(i);
-            menu.setStok(menu.getStok() - daftarQtyKurang.get(i));
-            menuDao.ubah(menu);
-        }
-
-        return tersimpan;
+        // 5. Simpan header, detail, dan kurangi stok secara atomik di PesananDao
+        return pesananDao.simpan(pesanan);
     }
 }
