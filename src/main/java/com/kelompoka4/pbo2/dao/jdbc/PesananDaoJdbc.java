@@ -96,7 +96,7 @@ public class PesananDaoJdbc implements PesananDao {
                 try {
                     conn.rollback(); // Rollback jika ada error atau stok kurang
                 } catch (SQLException rollbackEx) {
-                    throw new DataAksesException("Gagal melakukan rollback transaksi pesanan.", rollbackEx);
+                    e.addSuppressed(rollbackEx);
                 }
             }
             throw new DataAksesException("Gagal menyimpan pesanan: " + e.getMessage(), e);

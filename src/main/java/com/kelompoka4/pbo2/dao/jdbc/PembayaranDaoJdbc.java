@@ -78,7 +78,7 @@ public class PembayaranDaoJdbc implements PembayaranDao {
                 try {
                     conn.rollback();
                 } catch (SQLException rollbackEx) {
-                    throw new DataAksesException("Gagal melakukan rollback transaksi pembayaran.", rollbackEx);
+                    e.addSuppressed(rollbackEx);
                 }
             }
             throw new DataAksesException("Gagal menyimpan pembayaran: " + e.getMessage(), e);
@@ -86,6 +86,9 @@ public class PembayaranDaoJdbc implements PembayaranDao {
             if (conn != null) {
                 try {
                     conn.setAutoCommit(true);
+                } catch (SQLException ignored) {
+                }
+                try {
                     conn.close();
                 } catch (SQLException ignored) {
                 }
