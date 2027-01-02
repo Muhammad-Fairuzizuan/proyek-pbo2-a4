@@ -1,7 +1,7 @@
 package com.kelompoka4.pbo2.view;
 
+import com.kelompoka4.pbo2.util.FormatUtil;
 import java.awt.Color;
-import java.util.Locale;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JOptionPane;
@@ -16,8 +16,6 @@ import javax.swing.table.DefaultTableModel;
  */
 public class LaporanPanel extends javax.swing.JPanel {
 
-    private static final Locale LOCALE_ID = Locale.forLanguageTag("id-ID");
-
     public LaporanPanel() {
         initComponents();
         tblLaporan.setRowHeight(26);
@@ -28,9 +26,9 @@ public class LaporanPanel extends javax.swing.JPanel {
 
     public void setRingkasan(double pemasukan, double pengeluaran) {
         double laba = pemasukan - pengeluaran;
-        lblNilaiPemasukan.setText(String.format(LOCALE_ID, "Rp %,.0f", pemasukan));
-        lblNilaiPengeluaran.setText(String.format(LOCALE_ID, "Rp %,.0f", pengeluaran));
-        lblNilaiLaba.setText(String.format(LOCALE_ID, "Rp %,.0f", laba));
+        lblNilaiPemasukan.setText(FormatUtil.formatRupiah(pemasukan));
+        lblNilaiPengeluaran.setText(FormatUtil.formatRupiah(pengeluaran));
+        lblNilaiLaba.setText(FormatUtil.formatRupiah(laba));
     }
 
     public void setInfoStatus(String teks) {
