@@ -23,11 +23,14 @@ public class PembayaranDaoJdbc implements PembayaranDao {
 
     @Override
     public Pembayaran simpan(Pembayaran pembayaran) {
-        String sql = "INSERT INTO pembayaran (id_pesanan, tanggal_bayar, metode, nominal_diterima, kembalian) "
+        String sqlBayar = "INSERT INTO pembayaran (id_pesanan, tanggal_bayar, metode, nominal_diterima, kembalian) "
                 + "VALUES (?, ?, ?, ?, ?)";
+        String sqlUpdateStatus = "UPDATE pesanan SET status = ? WHERE id_pesanan = ?";
 
-        try (Connection conn = Database.buka();
-             PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+        Connection conn = null;
+        try {
+            conn = Database.buka();
+            conn.setAutoCommit(false); // Mulai transaksi JDBC
 
             LocalDateTime waktu = (pembayaran.getTanggalBayar() != null)
                     ? pembayaran.getTanggalBayar()
@@ -35,28 +38,58 @@ public class PembayaranDaoJdbc implements PembayaranDao {
             MetodePembayaran metode = (pembayaran.getMetode() != null)
                     ? pembayaran.getMetode()
                     : MetodePembayaran.TUNAI;
+            int idPesanan = pembayaran.getPesanan().getIdPesanan();
 
-            ps.setInt(1, pembayaran.getPesanan().getIdPesanan());
-            ps.setTimestamp(2, Timestamp.valueOf(waktu));
-            ps.setString(3, metode.name());
-            ps.setDouble(4, pembayaran.getNominalDiterima());
-            ps.setDouble(5, pembayaran.getKembalian());
-            ps.executeUpdate();
+            // 1. Simpan pembayaran
+            try (PreparedStatement psBayar = conn.prepareStatement(sqlBayar, Statement.RETURN_GENERATED_KEYS)) {
+                psBayar.setInt(1, idPesanan);
+                psBayar.setTimestamp(2, Timestamp.valueOf(waktu));
+                psBayar.setString(3, metode.name());
+                psBayar.setDouble(4, pembayaran.getNominalDiterima());
+                psBayar.setDouble(5, pembayaran.getKembalian());
+                psBayar.executeUpdate();
 
-            try (ResultSet rsKey = ps.getGeneratedKeys()) {
-                if (rsKey.next()) {
-                    pembayaran.setIdPembayaran(rsKey.getInt(1));
-                } else {
-                    throw new SQLException("Gagal mendapatkan ID pembayaran baru.");
+                try (ResultSet rsKey = psBayar.getGeneratedKeys()) {
+                    if (rsKey.next()) {
+                        pembayaran.setIdPembayaran(rsKey.getInt(1));
+                    } else {
+                        throw new SQLException("Gagal mendapatkan ID pembayaran baru.");
+                    }
                 }
             }
 
+            // 2. Ubah status pesanan jadi LUNAS dalam 1 Connection yang sama
+            try (PreparedStatement psStatus = conn.prepareStatement(sqlUpdateStatus)) {
+                psStatus.setString(1, StatusPesanan.LUNAS.name());
+                psStatus.setInt(2, idPesanan);
+                if (psStatus.executeUpdate() == 0) {
+                    throw new SQLException("Pesanan tidak ditemukan untuk ID: " + idPesanan);
+                }
+            }
+
+            conn.commit();
             pembayaran.setTanggalBayar(waktu);
             pembayaran.setMetode(metode);
+            pembayaran.getPesanan().setStatus(StatusPesanan.LUNAS);
             return pembayaran;
 
         } catch (SQLException e) {
+            if (conn != null) {
+                try {
+                    conn.rollback();
+                } catch (SQLException rollbackEx) {
+                    throw new DataAksesException("Gagal melakukan rollback transaksi pembayaran.", rollbackEx);
+                }
+            }
             throw new DataAksesException("Gagal menyimpan pembayaran: " + e.getMessage(), e);
+        } finally {
+            if (conn != null) {
+                try {
+                    conn.setAutoCommit(true);
+                    conn.close();
+                } catch (SQLException ignored) {
+                }
+            }
         }
     }
 

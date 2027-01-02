@@ -28,6 +28,7 @@ public class PesananDaoJdbc implements PesananDao {
                 + "VALUES (?, ?, ?, ?)";
         String sqlDetail = "INSERT INTO detail_pesanan (id_pesanan, id_menu, jumlah, harga_satuan, subtotal) "
                 + "VALUES (?, ?, ?, ?, ?)";
+        String sqlKurangiStok = "UPDATE menu SET stok = stok - ? WHERE id_menu = ? AND stok >= ?";
 
         Connection conn = null;
         try {
@@ -54,12 +55,17 @@ public class PesananDaoJdbc implements PesananDao {
                 }
             }
 
-            // 2. Simpan semua baris daftarDetail ke tabel detail_pesanan
-            try (PreparedStatement psDetail = conn.prepareStatement(sqlDetail, Statement.RETURN_GENERATED_KEYS)) {
+            // 2. Simpan detail & kurangi stok menu dalam 1 Connection yang sama
+            try (PreparedStatement psDetail = conn.prepareStatement(sqlDetail, Statement.RETURN_GENERATED_KEYS);
+                 PreparedStatement psStok = conn.prepareStatement(sqlKurangiStok)) {
+
                 for (DetailPesanan detail : pesanan.getDaftarDetail()) {
+                    int idMenu = detail.getMenu().getIdMenu();
+                    int jumlah = detail.getJumlah();
+
                     psDetail.setInt(1, pesanan.getIdPesanan());
-                    psDetail.setInt(2, detail.getMenu().getIdMenu());
-                    psDetail.setInt(3, detail.getJumlah());
+                    psDetail.setInt(2, idMenu);
+                    psDetail.setInt(3, jumlah);
                     psDetail.setDouble(4, detail.getHargaSatuan());
                     psDetail.setDouble(5, detail.getSubtotal());
                     psDetail.executeUpdate();
@@ -69,10 +75,18 @@ public class PesananDaoJdbc implements PesananDao {
                             detail.setIdDetail(rsDetailKey.getInt(1));
                         }
                     }
+
+                    // 3. Kurangi stok secara atomik
+                    psStok.setInt(1, jumlah);
+                    psStok.setInt(2, idMenu);
+                    psStok.setInt(3, jumlah);
+                    if (psStok.executeUpdate() == 0) {
+                        throw new SQLException("Stok menu tidak mencukupi untuk ID menu: " + idMenu);
+                    }
                 }
             }
 
-            conn.commit(); // Commit jika header & semua detail berhasil
+            conn.commit(); // Commit jika header, semua detail, dan pengurangan stok berhasil
             pesanan.setTanggal(waktu);
             pesanan.setStatus(status);
             return pesanan;
@@ -80,7 +94,7 @@ public class PesananDaoJdbc implements PesananDao {
         } catch (SQLException e) {
             if (conn != null) {
                 try {
-                    conn.rollback(); // Rollback jika ada error
+                    conn.rollback(); // Rollback jika ada error atau stok kurang
                 } catch (SQLException rollbackEx) {
                     throw new DataAksesException("Gagal melakukan rollback transaksi pesanan.", rollbackEx);
                 }
