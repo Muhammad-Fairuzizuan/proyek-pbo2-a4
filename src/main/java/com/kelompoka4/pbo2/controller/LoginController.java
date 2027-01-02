@@ -68,7 +68,7 @@ public class LoginController {
 
         try {
             if (username.isEmpty() || passwordChars.length == 0) {
-                loginFrame.tampilkanError("Username dan password wajib diisi.");
+                loginFrame.tampilkanPesanStatus("Username dan password wajib diisi.");
                 return;
             }
 
@@ -83,14 +83,14 @@ public class LoginController {
                     return;
                 }
                 int sisa = MAX_GAGAL_LOGIN - jumlahGagalLogin;
-                loginFrame.tampilkanError(
+                loginFrame.tampilkanPesanStatus(
                         "Username atau password salah. Sisa percobaan: " + sisa + ".");
-                loginFrame.getTxtPassword().setText("");
-                loginFrame.getTxtPassword().requestFocusInWindow();
+                loginFrame.kosongkanPassword();
                 return;
             }
             pengguna = hasil.get();
             jumlahGagalLogin = 0;
+            loginFrame.tampilkanPesanStatus("");
         } catch (DataAksesException ex) {
             String pesan = ex.getMessage();
             if (ex.getCause() != null && ex.getCause().getMessage() != null) {

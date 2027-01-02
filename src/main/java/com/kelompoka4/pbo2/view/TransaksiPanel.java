@@ -5,12 +5,16 @@ import com.kelompoka4.pbo2.model.Menu;
 import com.kelompoka4.pbo2.model.Pesanan;
 import com.kelompoka4.pbo2.util.FormatUtil;
 import java.awt.Color;
+import java.awt.event.ActionEvent;
 import java.util.List;
+import javax.swing.AbstractAction;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JOptionPane;
 import javax.swing.JSpinner;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
 
@@ -27,7 +31,33 @@ public class TransaksiPanel extends javax.swing.JPanel {
         tblKeranjang.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         btnBayar.setBackground(new Color(93, 64, 55));
         btnBayar.setForeground(Color.WHITE);
+        txtCariMenu.setToolTipText("Cari nama atau kategori menu (Pintasan: F2)");
+        btnBayar.setToolTipText("Proses pembayaran pesanan (Pintasan: F9)");
         aturStatusTombolKeranjang(false);
+        pasangPintasanKeyboard();
+    }
+
+    private void pasangPintasanKeyboard() {
+        daftarkanPintasan("F2", () -> {
+            txtCariMenu.requestFocusInWindow();
+            txtCariMenu.selectAll();
+        });
+        daftarkanPintasan("F9", () -> {
+            if (btnBayar.isEnabled()) {
+                btnBayar.doClick();
+            }
+        });
+    }
+
+    private void daftarkanPintasan(String tombol, Runnable aksi) {
+        getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
+                .put(KeyStroke.getKeyStroke(tombol), tombol);
+        getActionMap().put(tombol, new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                aksi.run();
+            }
+        });
     }
 
     private void aturStatusTombolKeranjang(boolean adaItem) {
@@ -211,7 +241,7 @@ public class TransaksiPanel extends javax.swing.JPanel {
         searchMenuPanel.setBorder(javax.swing.BorderFactory.createEmptyBorder(4, 4, 0, 4));
         searchMenuPanel.setLayout(new java.awt.BorderLayout(6, 0));
 
-        lblCariMenu.setText("Cari:");
+        lblCariMenu.setText("Cari (F2):");
         searchMenuPanel.add(lblCariMenu, java.awt.BorderLayout.WEST);
 
         txtCariMenu.setPreferredSize(new java.awt.Dimension(120, 30));
@@ -313,7 +343,7 @@ public class TransaksiPanel extends javax.swing.JPanel {
         footerButtonsPanel.add(btnSimpanPesanan);
 
         btnBayar.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
-        btnBayar.setText("Bayar");
+        btnBayar.setText("Bayar (F9)");
         btnBayar.setPreferredSize(new java.awt.Dimension(90, 32));
         footerButtonsPanel.add(btnBayar);
 

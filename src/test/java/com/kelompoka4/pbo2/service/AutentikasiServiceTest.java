@@ -35,6 +35,8 @@ class AutentikasiServiceTest {
         assertTrue(hasil.isPresent());
         assertEquals("admin", hasil.get().getUsername());
         assertEquals(Role.ADMIN, hasil.get().getRole());
+        assertEquals("", hasil.get().getPassword());
+        assertFalse(admin.getPassword().isEmpty());
     }
 
     @Test
@@ -74,6 +76,16 @@ class AutentikasiServiceTest {
         @Override
         public Optional<Pengguna> cariBerdasarkanUsername(String username) {
             if (username != null && user.getUsername().equalsIgnoreCase(username.trim())) {
+                return Optional.of(user);
+            }
+            return Optional.empty();
+        }
+
+        @Override
+        public Optional<Pengguna> cariDenganHash(String username, String hash) {
+            if (username != null && hash != null
+                    && user.getUsername().equalsIgnoreCase(username.trim())
+                    && hash.equals(user.getPassword())) {
                 return Optional.of(user);
             }
             return Optional.empty();
