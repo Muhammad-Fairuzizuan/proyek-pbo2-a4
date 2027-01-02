@@ -72,13 +72,7 @@ public class PembayaranService {
                 kembalian
         );
 
-        // 5. Simpan pembayaran
-        Pembayaran tersimpan = pembayaranDao.simpan(pembayaran);
-
-        // 6. Ubah status pesanan menjadi LUNAS
-        pesanan.setStatus(StatusPesanan.LUNAS);
-        pesananDao.ubah(pesanan);
-
-        return tersimpan;
+        // 5. Simpan pembayaran & ubah status pesanan menjadi LUNAS secara atomik di PembayaranDao
+        return pembayaranDao.simpan(pembayaran);
     }
 }
