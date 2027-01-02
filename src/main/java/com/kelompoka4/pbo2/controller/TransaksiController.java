@@ -20,6 +20,7 @@ import com.kelompoka4.pbo2.model.Pesanan;
 import com.kelompoka4.pbo2.model.StatusPesanan;
 import com.kelompoka4.pbo2.service.PembayaranService;
 import com.kelompoka4.pbo2.service.PesananService;
+import com.kelompoka4.pbo2.util.FormatUtil;
 import com.kelompoka4.pbo2.view.PembayaranDialog;
 import com.kelompoka4.pbo2.view.TransaksiPanel;
 import java.awt.Frame;
@@ -40,8 +41,6 @@ import javax.swing.event.DocumentListener;
  * @author Akmall
  */
 public class TransaksiController {
-
-    private static final Locale LOCALE_ID = Locale.forLanguageTag("id-ID");
 
     private final TransaksiPanel view;
     private final MenuDao menuDao;
@@ -162,16 +161,16 @@ public class TransaksiController {
     }
 
     private void saringDaftarMenu() {
-        String kataKunci = view.getTxtCariMenu().getText().trim().toLowerCase(LOCALE_ID);
+        String kataKunci = view.getTxtCariMenu().getText().trim().toLowerCase(FormatUtil.LOCALE_ID);
         if (kataKunci.isEmpty()) {
             view.tampilkanMenu(semuaMenuAktif);
             return;
         }
         List<Menu> terfilter = new ArrayList<>();
         for (Menu m : semuaMenuAktif) {
-            String nama = m.getNamaMenu() != null ? m.getNamaMenu().toLowerCase(LOCALE_ID) : "";
+            String nama = m.getNamaMenu() != null ? m.getNamaMenu().toLowerCase(FormatUtil.LOCALE_ID) : "";
             String kategori = (m.getKategori() != null && m.getKategori().getNamaKategori() != null)
-                    ? m.getKategori().getNamaKategori().toLowerCase(LOCALE_ID)
+                    ? m.getKategori().getNamaKategori().toLowerCase(FormatUtil.LOCALE_ID)
                     : "";
             if (nama.contains(kataKunci) || kategori.contains(kataKunci)) {
                 terfilter.add(m);
@@ -270,7 +269,7 @@ public class TransaksiController {
         view.tampilkanPesan(
                 "Pesanan #" + tersimpan.getIdPesanan()
                 + " berhasil disimpan dengan status " + tersimpan.getStatus() + ".\n"
-                + "Total Bayar: " + formatRupiah(tersimpan.getTotalBayar())
+                + "Total Bayar: " + FormatUtil.formatRupiah(tersimpan.getTotalBayar())
         );
     }
 
@@ -324,8 +323,8 @@ public class TransaksiController {
                     : totalBayar;
             if (nominalDiterima < targetTotal) {
                 throw new IllegalArgumentException(
-                        "Nominal diterima (" + formatRupiah(nominalDiterima)
-                        + ") kurang dari total bayar (" + formatRupiah(targetTotal) + ").");
+                        "Nominal diterima (" + FormatUtil.formatRupiah(nominalDiterima)
+                        + ") kurang dari total bayar (" + FormatUtil.formatRupiah(targetTotal) + ").");
             }
 
             if (pesananMenunggu[0] == null) {
@@ -335,7 +334,7 @@ public class TransaksiController {
             if (nominalDiterima < pesananMenunggu[0].getTotalBayar()) {
                 dialog.tampilkanTotal(pesananMenunggu[0].getTotalBayar());
                 throw new IllegalArgumentException(
-                        "Total bayar berubah menjadi " + formatRupiah(pesananMenunggu[0].getTotalBayar())
+                        "Total bayar berubah menjadi " + FormatUtil.formatRupiah(pesananMenunggu[0].getTotalBayar())
                         + ". Nominal diterima belum mencukupi.");
             }
 
@@ -351,9 +350,9 @@ public class TransaksiController {
                     "Pembayaran berhasil!\n"
                     + "ID Pesanan: #" + pesananMenunggu[0].getIdPesanan() + "\n"
                     + "Metode: " + pembayaran.getMetode() + "\n"
-                    + "Total Bayar: " + formatRupiah(pesananMenunggu[0].getTotalBayar()) + "\n"
-                    + "Nominal Diterima: " + formatRupiah(pembayaran.getNominalDiterima()) + "\n"
-                    + "Kembalian: " + formatRupiah(pembayaran.getKembalian())
+                    + "Total Bayar: " + FormatUtil.formatRupiah(pesananMenunggu[0].getTotalBayar()) + "\n"
+                    + "Nominal Diterima: " + FormatUtil.formatRupiah(pembayaran.getNominalDiterima()) + "\n"
+                    + "Kembalian: " + FormatUtil.formatRupiah(pembayaran.getKembalian())
             );
             dialog.dispose();
         }, dialog));
@@ -444,9 +443,5 @@ public class TransaksiController {
             total += d.hitungSubtotal();
         }
         return total;
-    }
-
-    private String formatRupiah(double nilai) {
-        return String.format(LOCALE_ID, "Rp %,.0f", nilai);
     }
 }

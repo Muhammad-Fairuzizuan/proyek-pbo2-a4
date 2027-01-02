@@ -1,7 +1,7 @@
 package com.kelompoka4.pbo2.view;
 
+import com.kelompoka4.pbo2.util.FormatUtil;
 import java.awt.Color;
-import java.util.Locale;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JOptionPane;
@@ -14,7 +14,6 @@ import javax.swing.event.DocumentListener;
  */
 public class PembayaranDialog extends javax.swing.JDialog {
 
-    private static final Locale LOCALE_ID = Locale.forLanguageTag("id-ID");
     private static final Color COLOR_SUCCESS = new Color(46, 125, 50);
     private static final Color COLOR_ERROR = new Color(198, 40, 40);
     private static final Color COLOR_MUTED = new Color(117, 117, 117);
@@ -55,12 +54,8 @@ public class PembayaranDialog extends javax.swing.JDialog {
         return Double.parseDouble(bersih);
     }
 
-    private static String formatRupiah(double nilai) {
-        return String.format(LOCALE_ID, "Rp %,.0f", nilai);
-    }
-
     private void isiUangPas() {
-        txtNominalDiterima.setText(String.format(LOCALE_ID, "%,.0f", totalBayar));
+        txtNominalDiterima.setText(FormatUtil.formatAngka(totalBayar));
         txtNominalDiterima.requestFocusInWindow();
     }
 
@@ -107,13 +102,13 @@ public class PembayaranDialog extends javax.swing.JDialog {
                 double kurang = totalBayar - nominal;
                 lblNilaiKembalian.setText("Rp 0");
                 lblNilaiKembalian.setForeground(COLOR_ERROR);
-                lblStatusBayar.setText("Nominal kurang " + formatRupiah(kurang) + ".");
+                lblStatusBayar.setText("Nominal kurang " + FormatUtil.formatRupiah(kurang) + ".");
                 lblStatusBayar.setForeground(COLOR_ERROR);
                 btnKonfirmasi.setEnabled(false);
                 return;
             }
             double kembalian = nominal - totalBayar;
-            lblNilaiKembalian.setText(formatRupiah(kembalian));
+            lblNilaiKembalian.setText(FormatUtil.formatRupiah(kembalian));
             lblNilaiKembalian.setForeground(COLOR_SUCCESS);
             lblStatusBayar.setText(kembalian == 0
                     ? "Uang pas. Siap dikonfirmasi."
@@ -131,12 +126,12 @@ public class PembayaranDialog extends javax.swing.JDialog {
 
     public void tampilkanTotal(double total) {
         this.totalBayar = total;
-        lblNilaiTotal.setText(formatRupiah(total));
+        lblNilaiTotal.setText(FormatUtil.formatRupiah(total));
         hitungKembalianOtomatis();
     }
 
     public void tampilkanKembalian(double nilai) {
-        lblNilaiKembalian.setText(formatRupiah(nilai));
+        lblNilaiKembalian.setText(FormatUtil.formatRupiah(nilai));
     }
 
     public void tampilkanPesan(String pesan) {

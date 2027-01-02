@@ -9,19 +9,16 @@ import com.kelompoka4.pbo2.dao.LaporanDao;
 import com.kelompoka4.pbo2.dao.jdbc.LaporanDaoJdbc;
 import com.kelompoka4.pbo2.model.ItemLaporanTransaksi;
 import com.kelompoka4.pbo2.model.RingkasanPenjualanMenu;
+import com.kelompoka4.pbo2.util.EksporCsv;
+import com.kelompoka4.pbo2.util.FormatUtil;
 import com.kelompoka4.pbo2.view.LaporanPanel;
-import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.OutputStreamWriter;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 import javax.swing.JFileChooser;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.DefaultTableModel;
@@ -45,9 +42,6 @@ public class LaporanController {
         DateTimeFormatter.ofPattern("dd-MM-yyyy"),
         DateTimeFormatter.ofPattern("dd/MM/yyyy")
     );
-    private static final DateTimeFormatter FORMAT_TANGGAL_WAKTU =
-        DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-    private static final Locale LOCALE_ID = Locale.forLanguageTag("id-ID");
 
     private final LaporanPanel view;
     private final LaporanDao laporanDao;
@@ -214,8 +208,7 @@ public class LaporanController {
             if (item == null) {
                 continue;
             }
-            String tanggal = item.getTanggal() != null
-                    ? item.getTanggal().format(FORMAT_TANGGAL_WAKTU) : "-";
+            String tanggal = FormatUtil.formatTanggalWaktu(item.getTanggal());
             String kasir = item.getNamaKasir() != null ? item.getNamaKasir() : "-";
             String status = item.getStatus() != null ? item.getStatus() : "-";
             String metode = item.getMetode() != null ? item.getMetode() : "-";
@@ -226,9 +219,9 @@ public class LaporanController {
                 kasir,
                 status,
                 metode,
-                formatRupiah(item.getTotalBayar()),
-                formatRupiah(item.getNominalDiterima()),
-                formatRupiah(item.getKembalian())
+                FormatUtil.formatRupiah(item.getTotalBayar()),
+                FormatUtil.formatRupiah(item.getNominalDiterima()),
+                FormatUtil.formatRupiah(item.getKembalian())
             });
 
             if ("LUNAS".equalsIgnoreCase(status)) {
@@ -256,7 +249,7 @@ public class LaporanController {
                 item.getNamaMenu() != null ? item.getNamaMenu() : "-",
                 item.getNamaKategori() != null ? item.getNamaKategori() : "-",
                 item.getTotalQty(),
-                formatRupiah(item.getTotalOmzet())
+                FormatUtil.formatRupiah(item.getTotalOmzet())
             });
             totalOmzet += item.getTotalOmzet();
         }
@@ -280,35 +273,10 @@ public class LaporanController {
             return;
         }
 
-        File file = chooser.getSelectedFile();
-        if (!file.getName().toLowerCase(Locale.ROOT).endsWith(".csv")) {
-            file = new File(file.getPath() + ".csv");
-        }
+        File file = EksporCsv.pastikanEkstensiCsv(chooser.getSelectedFile());
 
-        try (BufferedWriter writer = new BufferedWriter(
-                new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8))) {
-            // Sisipkan UTF-8 BOM agar Excel langsung mengenali encoding karakter UTF-8
-            writer.write('\uFEFF');
-
-            int colCount = model.getColumnCount();
-            for (int c = 0; c < colCount; c++) {
-                if (c > 0) {
-                    writer.write(',');
-                }
-                writer.write(escapeCsv(model.getColumnName(c)));
-            }
-            writer.newLine();
-
-            for (int r = 0; r < model.getRowCount(); r++) {
-                for (int c = 0; c < colCount; c++) {
-                    if (c > 0) {
-                        writer.write(',');
-                    }
-                    Object val = model.getValueAt(r, c);
-                    writer.write(escapeCsv(val != null ? val.toString() : ""));
-                }
-                writer.newLine();
-            }
+        try {
+            EksporCsv.ekspor(model, file);
             view.tampilkanPesan("Laporan berhasil diekspor ke:\n" + file.getAbsolutePath());
         } catch (IOException ex) {
             view.tampilkanError("Gagal mengekspor CSV: " + ex.getMessage());
@@ -323,17 +291,5 @@ public class LaporanController {
             return (pesan == null ? "" : pesan) + "\n\nDetail: " + ex.getCause().getMessage();
         }
         return pesan;
-    }
-
-    private String formatRupiah(double nilai) {
-        return String.format(LOCALE_ID, "Rp %,.0f", nilai);
-    }
-
-    private String escapeCsv(String nilai) {
-        if (nilai.contains(",") || nilai.contains("\"")
-                || nilai.contains("\n") || nilai.contains("\r")) {
-            return "\"" + nilai.replace("\"", "\"\"") + "\"";
-        }
-        return nilai;
     }
 }

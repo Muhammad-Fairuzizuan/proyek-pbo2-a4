@@ -19,16 +19,16 @@ import com.kelompoka4.pbo2.dao.jdbc.PenggunaDaoJdbc;
 import com.kelompoka4.pbo2.dao.jdbc.PesananDaoJdbc;
 import com.kelompoka4.pbo2.model.Pengguna;
 import com.kelompoka4.pbo2.model.Role;
+import com.kelompoka4.pbo2.service.AutentikasiService;
+import com.kelompoka4.pbo2.service.LoginGagalException;
 import com.kelompoka4.pbo2.service.PembayaranService;
 import com.kelompoka4.pbo2.service.PesananService;
 import com.kelompoka4.pbo2.view.LoginFrame;
 import com.kelompoka4.pbo2.view.MainFrame;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.Locale;
-import java.util.Optional;
 
 /**
  *
@@ -36,19 +36,26 @@ import java.util.Optional;
  */
 public class LoginController {
 
+    public static final int MAX_GAGAL_LOGIN = 3;
+
     private final LoginFrame loginFrame;
-    private final PenggunaDao penggunaDao;
+    private final AutentikasiService autentikasiService;
+    private int jumlahGagalLogin = 0;
     private static Pengguna penggunaAktif;
     private static String namaUserAktif;
     private static Role roleAktif;
 
     public LoginController(LoginFrame loginFrame) {
-        this(loginFrame, new PenggunaDaoJdbc());
+        this(loginFrame, new AutentikasiService(new PenggunaDaoJdbc()));
     }
 
     public LoginController(LoginFrame loginFrame, PenggunaDao penggunaDao) {
+        this(loginFrame, new AutentikasiService(penggunaDao));
+    }
+
+    public LoginController(LoginFrame loginFrame, AutentikasiService autentikasiService) {
         this.loginFrame = loginFrame;
-        this.penggunaDao = penggunaDao;
+        this.autentikasiService = autentikasiService;
         bersihkanSesi();
         initListeners();
     }
@@ -60,22 +67,31 @@ public class LoginController {
     public void prosesLogin() {
         String username = loginFrame.getTxtUsername().getText().trim();
         char[] passwordChars = loginFrame.getTxtPassword().getPassword();
-        String plainPassword = new String(passwordChars);
-        Arrays.fill(passwordChars, '\0');
+        Pengguna pengguna = null;
 
-        if (username.isEmpty() || plainPassword.isEmpty()) {
-            loginFrame.tampilkanError("Username dan password wajib diisi.");
-            return;
-        }
-
-        Pengguna pengguna;
         try {
-            Optional<Pengguna> hasil = penggunaDao.cariBerdasarkanUsername(username);
-            if (hasil.isEmpty() || !verifikasiPassword(plainPassword, hasil.get().getPassword())) {
-                loginFrame.tampilkanError("Username atau password salah.");
+            if (username.isEmpty() || passwordChars.length == 0) {
+                loginFrame.tampilkanPesanStatus("Username dan password wajib diisi.");
                 return;
             }
-            pengguna = hasil.get();
+
+            pengguna = autentikasiService.login(username, passwordChars);
+            jumlahGagalLogin = 0;
+            loginFrame.tampilkanPesanStatus("");
+        } catch (LoginGagalException ex) {
+            jumlahGagalLogin++;
+            if (jumlahGagalLogin >= MAX_GAGAL_LOGIN) {
+                loginFrame.tampilkanError(
+                        "Batas maksimal gagal login (" + MAX_GAGAL_LOGIN
+                        + " kali) tercapai. Aplikasi akan ditutup.");
+                tutupAplikasi();
+                return;
+            }
+            int sisa = MAX_GAGAL_LOGIN - jumlahGagalLogin;
+            loginFrame.tampilkanPesanStatus(
+                    ex.getMessage() + " Sisa percobaan: " + sisa + ".");
+            loginFrame.kosongkanPassword();
+            return;
         } catch (DataAksesException ex) {
             String pesan = ex.getMessage();
             if (ex.getCause() != null && ex.getCause().getMessage() != null) {
@@ -83,6 +99,10 @@ public class LoginController {
             }
             loginFrame.tampilkanError(pesan);
             return;
+        } finally {
+            if (passwordChars != null) {
+                Arrays.fill(passwordChars, '\0');
+            }
         }
 
         penggunaAktif = pengguna;
@@ -133,20 +153,24 @@ public class LoginController {
         loginFrame.dispose();
     }
 
+    protected void tutupAplikasi() {
+        loginFrame.dispose();
+        System.exit(0);
+    }
+
+    public int getJumlahGagalLogin() {
+        return jumlahGagalLogin;
+    }
+
     public static String hashPassword(String plainPassword) {
         if (plainPassword == null) {
             throw new IllegalArgumentException("Password tidak boleh null.");
         }
+        char[] chars = plainPassword.toCharArray();
         try {
-            MessageDigest md = MessageDigest.getInstance("SHA-256");
-            byte[] digest = md.digest(plainPassword.getBytes(StandardCharsets.UTF_8));
-            StringBuilder sb = new StringBuilder(digest.length * 2);
-            for (byte b : digest) {
-                sb.append(String.format("%02x", b));
-            }
-            return sb.toString();
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("Algoritma SHA-256 tidak tersedia.", e);
+            return AutentikasiService.hash(chars);
+        } finally {
+            Arrays.fill(chars, '\0');
         }
     }
 
