@@ -39,7 +39,15 @@ public class AutentikasiService {
         if (!verifikasiPassword(password, pengguna.getPassword())) {
             return Optional.empty();
         }
-        return Optional.of(pengguna);
+        // Bersihkan hash password sebelum disimpan ke memori sesi
+        Pengguna sesiAman = new Pengguna(
+                pengguna.getIdPengguna(),
+                pengguna.getNamaLengkap(),
+                pengguna.getUsername(),
+                "",
+                pengguna.getRole()
+        );
+        return Optional.of(sesiAman);
     }
 
     public Optional<Pengguna> autentikasi(String username, String password) {

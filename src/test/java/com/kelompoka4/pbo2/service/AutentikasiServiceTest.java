@@ -35,6 +35,8 @@ class AutentikasiServiceTest {
         assertTrue(hasil.isPresent());
         assertEquals("admin", hasil.get().getUsername());
         assertEquals(Role.ADMIN, hasil.get().getRole());
+        assertEquals("", hasil.get().getPassword());
+        assertFalse(admin.getPassword().isEmpty());
     }
 
     @Test

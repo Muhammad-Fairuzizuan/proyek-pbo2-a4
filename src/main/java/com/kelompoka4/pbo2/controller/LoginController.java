@@ -83,10 +83,9 @@ public class LoginController {
                     return;
                 }
                 int sisa = MAX_GAGAL_LOGIN - jumlahGagalLogin;
-                loginFrame.tampilkanError(
+                loginFrame.tampilkanPesanStatus(
                         "Username atau password salah. Sisa percobaan: " + sisa + ".");
-                loginFrame.getTxtPassword().setText("");
-                loginFrame.getTxtPassword().requestFocusInWindow();
+                loginFrame.kosongkanPassword();
                 return;
             }
             pengguna = hasil.get();
