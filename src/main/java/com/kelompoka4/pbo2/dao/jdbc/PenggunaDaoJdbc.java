@@ -26,6 +26,9 @@ public class PenggunaDaoJdbc implements PenggunaDao {
     private static final String SQL_CARI_USERNAME =
             "SELECT id_pengguna, nama_lengkap, username, password, role "
             + "FROM pengguna WHERE LOWER(TRIM(username)) = LOWER(TRIM(?)) LIMIT 1";
+    private static final String SQL_CARI_DENGAN_HASH =
+            "SELECT id_pengguna, nama_lengkap, username, password, role "
+            + "FROM pengguna WHERE LOWER(TRIM(username)) = LOWER(TRIM(?)) AND password = ? LIMIT 1";
     private static final String SQL_SIMPAN =
             "INSERT INTO pengguna (nama_lengkap, username, password, role) VALUES (?, ?, ?, ?)";
     private static final String SQL_UBAH =
@@ -57,8 +60,8 @@ public class PenggunaDaoJdbc implements PenggunaDao {
                 if (rs.next()) {
                     return Optional.of(petakanBaris(rs));
                 }
-                return Optional.empty();
             }
+            return Optional.empty();
         } catch (SQLException e) {
             throw new DataAksesException("Gagal mencari pengguna id=" + idPengguna, e);
         }
@@ -76,10 +79,30 @@ public class PenggunaDaoJdbc implements PenggunaDao {
                 if (rs.next()) {
                     return Optional.of(petakanBaris(rs));
                 }
-                return Optional.empty();
             }
+            return Optional.empty();
         } catch (SQLException e) {
             throw new DataAksesException("Gagal mencari pengguna berdasarkan username", e);
+        }
+    }
+
+    @Override
+    public Optional<Pengguna> cariDenganHash(String username, String hash) {
+        if (username == null || username.isBlank() || hash == null || hash.isBlank()) {
+            return Optional.empty();
+        }
+        try (Connection conn = Database.buka();
+             PreparedStatement ps = conn.prepareStatement(SQL_CARI_DENGAN_HASH)) {
+            ps.setString(1, username.trim());
+            ps.setString(2, hash);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return Optional.of(petakanBaris(rs));
+                }
+            }
+            return Optional.empty();
+        } catch (SQLException e) {
+            throw new DataAksesException("Gagal mencari pengguna berdasarkan username dan hash", e);
         }
     }
 
