@@ -15,6 +15,9 @@ public class LoginFrame extends javax.swing.JFrame {
         initComponents();
         btnLogin.setBackground(new Color(78, 52, 46));
         btnLogin.setForeground(Color.WHITE);
+        txtUsername.putClientProperty("JTextField.placeholderText", "Masukkan username");
+        txtPassword.putClientProperty("JTextField.placeholderText", "Masukkan kata sandi");
+        txtPassword.putClientProperty("FlatLaf.style", "showRevealButton: true");
         getRootPane().setDefaultButton(btnLogin);
     }
 
@@ -24,6 +27,23 @@ public class LoginFrame extends javax.swing.JFrame {
 
     public void tampilkanError(String pesan) {
         JOptionPane.showMessageDialog(this, pesan, "Login Gagal", JOptionPane.ERROR_MESSAGE);
+    }
+
+    public void tampilkanPesanStatus(String pesan) {
+        lblPesan.setText(pesan != null && !pesan.isBlank() ? pesan : " ");
+    }
+
+    public void kosongkanPassword() {
+        txtPassword.setText("");
+        txtPassword.requestFocusInWindow();
+    }
+
+    public String getUsername() {
+        return txtUsername.getText();
+    }
+
+    public char[] getKataSandi() {
+        return txtPassword.getPassword();
     }
 
     public JTextField getTxtUsername() {
@@ -55,12 +75,12 @@ public class LoginFrame extends javax.swing.JFrame {
         txtUsername = new javax.swing.JTextField();
         lblPassword = new javax.swing.JLabel();
         txtPassword = new javax.swing.JPasswordField();
+        lblPesan = new javax.swing.JLabel();
         btnLogin = new javax.swing.JButton();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
         setTitle("Login - KaKeKo");
-        setMinimumSize(new java.awt.Dimension(350, 330));
-        setPreferredSize(new java.awt.Dimension(380, 350));
+        setMinimumSize(new java.awt.Dimension(360, 360));
 
         bannerPanel.setBackground(new java.awt.Color(78, 52, 46));
         bannerPanel.setBorder(javax.swing.BorderFactory.createEmptyBorder(20, 28, 20, 28));
@@ -72,7 +92,6 @@ public class LoginFrame extends javax.swing.JFrame {
         lblJudul.setText("KaKeKo");
         bannerPanel.add(lblJudul);
 
-        lblSubjudul.setFont(new java.awt.Font("Segoe UI", 0, 12)); // NOI18N
         lblSubjudul.setForeground(new java.awt.Color(245, 239, 234));
         lblSubjudul.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
         lblSubjudul.setText("Aplikasi Kasir Kedai Kopi");
@@ -86,6 +105,9 @@ public class LoginFrame extends javax.swing.JFrame {
 
         lblPassword.setText("Password");
 
+        lblPesan.setForeground(new java.awt.Color(198, 40, 40));
+        lblPesan.setText(" ");
+
         btnLogin.setFont(new java.awt.Font("Segoe UI", 1, 13)); // NOI18N
         btnLogin.setText("Login");
 
@@ -93,8 +115,9 @@ public class LoginFrame extends javax.swing.JFrame {
         cardPanel.setLayout(cardPanelLayout);
         cardPanelLayout.setHorizontalGroup(
             cardPanelLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addComponent(txtUsername, javax.swing.GroupLayout.DEFAULT_SIZE, 294, Short.MAX_VALUE)
+            .addComponent(txtUsername, javax.swing.GroupLayout.DEFAULT_SIZE, 304, Short.MAX_VALUE)
             .addComponent(txtPassword)
+            .addComponent(lblPesan, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
             .addComponent(btnLogin, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
             .addGroup(cardPanelLayout.createSequentialGroup()
                 .addGroup(cardPanelLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
@@ -112,7 +135,9 @@ public class LoginFrame extends javax.swing.JFrame {
                 .addComponent(lblPassword)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(txtPassword, javax.swing.GroupLayout.PREFERRED_SIZE, 34, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(20, 20, 20)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addComponent(lblPesan)
+                .addGap(14, 14, 14)
                 .addComponent(btnLogin, javax.swing.GroupLayout.PREFERRED_SIZE, 38, javax.swing.GroupLayout.PREFERRED_SIZE))
         );
 
@@ -128,6 +153,7 @@ public class LoginFrame extends javax.swing.JFrame {
     private javax.swing.JPanel cardPanel;
     private javax.swing.JLabel lblJudul;
     private javax.swing.JLabel lblPassword;
+    private javax.swing.JLabel lblPesan;
     private javax.swing.JLabel lblSubjudul;
     private javax.swing.JLabel lblUsername;
     private javax.swing.JPasswordField txtPassword;

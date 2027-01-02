@@ -1,8 +1,21 @@
 ## Ringkasan Perubahan
-- Jelaskan fitur, perbaikan *bug*, atau perubahan kode yang dilakukan.
 
-## Checklist
-- [ ] Kode dapat di-*compile* tanpa *error* (`mvn test-compile` / `mvn package`)
-- [ ] Sudah diuji secara lokal sesuai alur fitur
-- [ ] Tidak ada kredensial sensitif (`config.properties`, *password*, API key) yang ikut ter-*commit*
-- [ ] Dokumentasi / diagram / skrip SQL diperbarui jika relevan
+Jelaskan fitur atau perbaikan yang ditambahkan dan alasan perubahan.
+
+## Cara Menguji
+
+1. Langkah untuk menjalankan fitur ini.
+2. Data yang dipakai saat menguji.
+3. Hasil yang diharapkan.
+
+## Daftar Periksa Penulis
+
+- [ ] Aplikasi dapat dijalankan dan fitur lama tetap berjalan
+- [ ] Unit test berjalan lulus (`mvn test`)
+- [ ] SQL memakai `PreparedStatement` dan resource ditutup dengan `try-with-resources`
+- [ ] Nama kelas, method, dan variabel jelas serta perubahan UI menyertakan file `.form`
+- [ ] Tidak ada `config.properties`, kata sandi, atau folder `target/` yang ikut di-commit
+
+## Penggunaan AI
+
+Tuliskan bagian yang dibantu AI beserta alat yang dipakai, atau tulis "Tidak ada".
