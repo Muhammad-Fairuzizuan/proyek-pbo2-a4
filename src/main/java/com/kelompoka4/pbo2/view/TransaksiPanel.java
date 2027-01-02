@@ -3,9 +3,9 @@ package com.kelompoka4.pbo2.view;
 import com.kelompoka4.pbo2.model.DetailPesanan;
 import com.kelompoka4.pbo2.model.Menu;
 import com.kelompoka4.pbo2.model.Pesanan;
-import com.kelompoka4.pbo2.util.FormatUtil;
 import java.awt.Color;
 import java.util.List;
+import java.util.Locale;
 import javax.swing.JButton;
 import javax.swing.JOptionPane;
 import javax.swing.JSpinner;
@@ -19,6 +19,8 @@ import javax.swing.table.DefaultTableModel;
  */
 public class TransaksiPanel extends javax.swing.JPanel {
 
+    private static final Locale LOCALE_ID = Locale.forLanguageTag("id-ID");
+
     public TransaksiPanel() {
         initComponents();
         tblMenu.setRowHeight(26);
@@ -28,6 +30,10 @@ public class TransaksiPanel extends javax.swing.JPanel {
         btnBayar.setBackground(new Color(93, 64, 55));
         btnBayar.setForeground(Color.WHITE);
         aturStatusTombolKeranjang(false);
+    }
+
+    private static String formatRupiah(double nilai) {
+        return String.format(LOCALE_ID, "Rp %,.0f", nilai);
     }
 
     private void aturStatusTombolKeranjang(boolean adaItem) {
@@ -48,7 +54,7 @@ public class TransaksiPanel extends javax.swing.JPanel {
                 model.addRow(new Object[]{
                     m.getIdMenu(),
                     m.getNamaMenu(),
-                    FormatUtil.formatRupiah(m.getHarga()),
+                    formatRupiah(m.getHarga()),
                     m.getStok()
                 });
             }
@@ -70,9 +76,9 @@ public class TransaksiPanel extends javax.swing.JPanel {
             totalItem += d.getJumlah();
             model.addRow(new Object[]{
                 namaMenu,
-                FormatUtil.formatRupiah(d.getHargaSatuan()),
+                formatRupiah(d.getHargaSatuan()),
                 d.getJumlah(),
-                FormatUtil.formatRupiah(d.getSubtotal())
+                formatRupiah(d.getSubtotal())
             });
         }
         lblTotal.setText("Total Pembayaran (" + totalItem + " item)");
@@ -81,7 +87,7 @@ public class TransaksiPanel extends javax.swing.JPanel {
     }
 
     public void tampilkanTotal(double total) {
-        lblNilaiTotal.setText(FormatUtil.formatRupiah(total));
+        lblNilaiTotal.setText(formatRupiah(total));
     }
 
     public void tampilkanPesan(String pesan) {

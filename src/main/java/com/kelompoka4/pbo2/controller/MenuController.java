@@ -11,9 +11,9 @@ import com.kelompoka4.pbo2.dao.jdbc.KategoriDaoJdbc;
 import com.kelompoka4.pbo2.dao.jdbc.MenuDaoJdbc;
 import com.kelompoka4.pbo2.model.Kategori;
 import com.kelompoka4.pbo2.model.Menu;
-import com.kelompoka4.pbo2.util.FormatUtil;
 import com.kelompoka4.pbo2.view.MenuPanel;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.JOptionPane;
@@ -27,6 +27,7 @@ public class MenuController {
 
     private static final int MAX_NAMA_MENU = 100;
     private static final double MAX_HARGA = 9_999_999_999.99;
+    private static final Locale LOCALE_ID = Locale.forLanguageTag("id-ID");
 
     private final MenuDao menuDao;
     private final KategoriDao kategoriDao;
@@ -126,7 +127,7 @@ public class MenuController {
                 m.getIdMenu(),
                 m.getNamaMenu(),
                 namaKat,
-                FormatUtil.formatRupiah(m.getHarga()),
+                String.format(LOCALE_ID, "Rp %,.0f", m.getHarga()),
                 m.getStok(),
                 statusText
             });
