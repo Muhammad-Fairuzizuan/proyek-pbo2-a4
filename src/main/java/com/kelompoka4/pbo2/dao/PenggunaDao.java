@@ -12,8 +12,6 @@ public interface PenggunaDao {
 
     Optional<Pengguna> cariBerdasarkanUsername(String username);
 
-    Optional<Pengguna> cariDenganHash(String username, String hash);
-
     Pengguna simpan(Pengguna pengguna);
 
     boolean ubah(Pengguna pengguna);
