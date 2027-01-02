@@ -46,6 +46,7 @@ class AutentikasiServiceTest {
 
         assertEquals("Administrator KaKeKo", pengguna.getNamaLengkap());
         assertEquals(Role.ADMIN, pengguna.getRole());
+        assertEquals("", pengguna.getPassword());
     }
 
     @Test

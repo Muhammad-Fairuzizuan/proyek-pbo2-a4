@@ -28,9 +28,17 @@ public class AutentikasiService {
         if (username == null || username.isBlank() || kataSandi == null || kataSandi.length == 0) {
             throw new LoginGagalException("Username dan kata sandi wajib diisi.");
         }
-        return dao.cariDenganHash(username.trim(), hash(kataSandi))
+        Pengguna ditemukan = dao.cariDenganHash(username.trim(), hash(kataSandi))
                 // Pesan sengaja tidak menyebutkan bagian mana yang salah
                 .orElseThrow(() -> new LoginGagalException("Username atau kata sandi salah."));
+        // Salin objek Pengguna tanpa membawa hash kata sandi ke sesi aplikasi
+        return new Pengguna(
+                ditemukan.getIdPengguna(),
+                ditemukan.getNamaLengkap(),
+                ditemukan.getUsername(),
+                "",
+                ditemukan.getRole()
+        );
     }
 
     /**
